@@ -190,7 +190,7 @@ function buildGrid(s){
  const add=(src,values)=>{rows.push({src,values});return rows.length};
  for(let n=1;n<=3;n++)add(n,s.cells[n-1].map(c=>c[1]));merges.push([1,1,2,8]);
  starts.forEach((src,i)=>{const end=ends[i],list=groups.filter(r=>r.cat===i+1),first=rows.length+1;
- const label=s.cells[src-1][0][1];
+ const label=i===6?'7. 건설재해예방 전문지도\n기관 기술지도비':s.cells[src-1][0][1];
  list.forEach((r,j)=>add(Math.min(src+j,end-1),[j===0?label:null,r.date,r.n,r.u,r.q,r.p,supply(r),r.v]));
  const last=add(end,[list.length?null:label,s.cells[end-1][1][1],null,null,null,null,list.reduce((n,r)=>n+supply(r),0),null]);
  if(!list.length)rows[last-1].categoryStyleRow=src;
