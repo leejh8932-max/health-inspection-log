@@ -247,6 +247,9 @@ function renderOriginal(){
  if(c>1)border[3]=inner;
  }
  let css=['left:'+(offsetX+x[c-1])+'pt','top:'+(offsetY+y[ri])+'pt','width:'+w+'pt','height:'+height+'pt','align-items:'+vert,'background:'+style.bg,'color:'+style.fg,'font-family:'+style.font+',굴림,sans-serif','font-weight:'+(style.b?'bold':'normal'),'font-size:'+style.sz*scale+'pt','text-align:'+align,'font-style:'+(style.i?'italic':'normal'),'text-decoration:'+(style.ul?'underline':'none'),'padding:0 '+scale+'pt',...border.map((b,i)=>'border-'+['top','right','bottom','left'][i]+':'+b)].join(';');
+ if(tab===3&&r>3&&[3,6,7].includes(c)&&(align==='left'||align==='right')){
+  css+=';padding-'+align+':calc(1em + '+scale+'pt)'
+ }
  if(category)css+=';text-align:left;align-items:center;padding:0 3pt 0 5pt;line-height:1.22;font-size:'+11*scale+'pt';
  if(category&&text.startsWith('7. '))css+=';white-space:pre';
  out+='<div class="xCell" style="'+esc(css)+'"><span>'+esc(text)+'</span></div>'
