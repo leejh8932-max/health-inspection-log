@@ -52,14 +52,14 @@ function renderPhotos(){
     <div class="row">${['조치 전·후','양호사진'].map((name,j)=>`<label><input type="radio" name="mode${i}" ${good===!!j?'checked':''} onchange="v.p[${i}][6]='${j?'good':'pair'}';save();renderPhotos()"> ${name}</label>`).join('')}</div>
    </div>
    <div class="photo">
-    ${(good?['양호사진']:['조치 전','조치 후']).map((name,j)=>`<div class="${good?'wide':''}">
+    ${(good?['양호사진 1','양호사진 2']:['조치 전','조치 후']).map((name,col)=>{const j=good&&col===1?7:col; return `<div class="${good?'good-photo':''}">
      <button class="slot" aria-label="${i+1}번 ${name}" onpaste="pasteImage(event,${i},${j})" onclick="this.focus()">
      ${row[j]?`<img src="${esc(row[j])}" alt="${name}">`:icon('pic')}
      ${name} · Ctrl+V</button>
      <div class="row"><button onclick="this.nextElementSibling.click()">파일 선택</button>
      <input hidden type=file accept="image/*" onchange="putPhoto(this.files[0],${i},${j});this.value=''">
      ${row[j]?`<button onclick="v.p[${i}][${j}]='';save();renderPhotos()">삭제</button>`:''}</div>
-    </div>`).join('')}
+    </div>`}).join('')}
     <div>${['위치','업체/공종명',good?'양호사항':'조치 전','조치 후'].slice(0,good?3:4).map((label,j)=>`<label>${label}<input value="${esc(row[j+2])}" oninput="v.p[${i}][${j+2}]=this.value;save()"></label>`).join('')}</div>
    </div></section>`
  }).join('')
@@ -101,7 +101,7 @@ function build(){
  let [n,total,d,h,acc]=stats(),html='<header><b>A4 인쇄 · 실제 크기 100%</b><div class=row><label><input type=checkbox checked onchange="document.querySelectorAll(\'.page\')[1].hidden=!this.checked">사진대지 포함</label><button onclick="closePaper()">닫기</button><button class=green onclick="window.print()">인쇄 / PDF 저장</button></div></header>'
  function box(x,y,w,height,s,size=10,align='flex-start',img=false,style=""){
  let pos='left:'+x/5.9532+'%;top:'+y/8.4192+'%;width:'+w/5.9532+'%;height:'+height/8.4192+'%;'
- html+=img?'<img style="'+pos+'" src="'+esc(s)+'">':'<div style="'+pos+style+';font-size:'+size+'pt;justify-content:'+align+'">'+esc(s)+'</div>'}
+ html+=img?'<img style="'+pos+style+'" src="'+esc(s)+'">':'<div style="'+pos+style+';font-size:'+size+'pt;justify-content:'+align+'">'+esc(s)+'</div>'}
  function page(i){html+='<div class=page>';box(0,0,595.32,841.92,'form'+i+'.png',0,'',true)}
  page(0);box(40,119,380,22,'공    사    명  :  '+state.base[0]);box(422,119,135,22,key.replace('-','년 ').replace('-','월 ')+'일  '+dayName(key),10,'flex-end')
  ;[v.a,v.b,n].forEach((s,i)=>box(87,167+i*20.2,45,18,s+'명',10,'flex-end'))
@@ -111,10 +111,11 @@ function build(){
  box(139,776,418,39,v.n,9);html+='</div>';page(1)
  v.p.forEach((r,i)=>{let y=126+i*140.2
  const good=isGood(r)
- if(good){
-  box(52,y+.4,300,138.6,'',10,'flex-start',false,'background:white')
-  if(r[0])box(53,y+1,297,135,r[0],0,'',true)
- }else for(let j=0;j<2;j++)if(r[j])box(53+j*151,y+1,146,135,r[j],0,'',true)
+ // Keep the second satisfactory image separate from the after photo.
+ const photos=[r[0],good?r[7]:r[1]]
+ photos.forEach((src,col)=>{
+  if(src)box(53+col*151,y+1,146,135,src,0,'',true,good?'object-fit:cover':'')
+ })
  box(355,y,171,22,'■ 위치 : '+r[2],9);box(355,y+23,171,22,'■ 업체/공종명 : '+r[3],9)
  box(359,y+46,166,good?86:43,(good?'▷양호사항':'▷조치 前')+'\n - '+r[4],9)
  if(!good)box(359,y+90,166,43,'▷조치 後\n - '+r[5],9)
