@@ -190,7 +190,7 @@ function buildGrid(s){
  const add=(src,values)=>{rows.push({src,values});return rows.length};
  for(let n=1;n<=3;n++)add(n,s.cells[n-1].map(c=>c[1]));merges.push([1,1,2,8]);
  starts.forEach((src,i)=>{const end=ends[i],list=groups.filter(r=>r.cat===i+1),first=rows.length+1;
- const label=s.cells[src-1][0][1];
+ const label=i===6?'7. 건설재해예방 전문지도기관 기술지도비':s.cells[src-1][0][1];
  list.forEach((r,j)=>add(Math.min(src+j,end-1),[j===0?label:null,r.date,r.n,r.u,r.q,r.p,supply(r),r.v]));
  const last=add(end,[list.length?null:label,s.cells[end-1][1][1],null,null,null,null,list.reduce((n,r)=>n+supply(r),0),null]);
  if(!list.length)rows[last-1].categoryStyleRow=src;
@@ -224,7 +224,8 @@ function renderOriginal(){
  const raw=displayValue(value,style.fmt);
  const text=category?raw.replace(/^(\d+\.)\s*/, '$1 ').replace(/\s*\n\s*/g,'\n'):raw;
  const height=y[bottomIndex+1]-y[ri],w=x[end]-x[c-1];
- const align=style.align||((typeof value==='number')?'right':'left'),vert=style.vert==='top'?'flex-start':style.vert==='bottom'?'flex-end':'center';
+ const unitPrice=tab===3&&c===6&&r>3&&typeof value==='number';
+ const align=unitPrice?'right':style.align||((typeof value==='number')?'right':'left'),vert=style.vert==='top'?'flex-start':style.vert==='bottom'?'flex-end':'center';
  const border=style.edges.map(v=>v.replace(/^([\d.]+)pt/,(_,n)=>(n*scale)+'pt'));
  if(tab===1||tab===2){
  const firstTableRow=tab===1?2:3,lastTableRow=tab===1?24:14;
@@ -247,6 +248,7 @@ function renderOriginal(){
  }
  let css=['left:'+(offsetX+x[c-1])+'pt','top:'+(offsetY+y[ri])+'pt','width:'+w+'pt','height:'+height+'pt','align-items:'+vert,'background:'+style.bg,'color:'+style.fg,'font-family:'+style.font+',굴림,sans-serif','font-weight:'+(style.b?'bold':'normal'),'font-size:'+style.sz*scale+'pt','text-align:'+align,'font-style:'+(style.i?'italic':'normal'),'text-decoration:'+(style.ul?'underline':'none'),'padding:0 '+scale+'pt',...border.map((b,i)=>'border-'+['top','right','bottom','left'][i]+':'+b)].join(';');
  if(category)css+=';text-align:left;align-items:center;padding:0 3pt 0 5pt;line-height:1.22;font-size:'+11*scale+'pt';
+ if(category&&text.startsWith('7. '))css+=';white-space:nowrap;letter-spacing:-0.035em;font-size:'+8.2*scale+'pt';
  out+='<div class="xCell" style="'+esc(css)+'"><span>'+esc(text)+'</span></div>'
  }});
  if(tab===3){
