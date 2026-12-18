@@ -15,10 +15,17 @@
 @media(max-width:1050px){.entry .photo{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.entry .photo>div:last-child{grid-column:1/-1}.entry .photo .row button{padding:6px;font-size:12px}}
 .page img{object-fit:contain}
 .page img:first-child{object-fit:fill}
+
+.picker>div,.addName,.tags{display:flex;align-items:center;gap:6px}
+.picker select{font:inherit;width:75px;flex:none;color:#007666;background:#effbf8;padding:9px 4px;border:1px solid #a5dfd4;border-radius:7px}
+.names h3{margin:20px 0 8px;font-size:15px}
+.addName input{margin:0}
+.tags{flex-wrap:wrap;margin-top:10px}
+.tags button{font-size:13px;background:#eff4f8;white-space:normal;overflow-wrap:anywhere;padding:7px 10px}
 </style>
 <aside><strong><i data-i="shield"></i>보건점검일지</strong><button class=green onclick="newDay()">＋　새 일지 작성</button><small>일지 기록</small><div id=list></div><button onclick="backup()"><i data-i="down"></i>데이터 백업</button><button onclick="restore.click()"><i data-i="up"></i>백업 불러오기</button><input hidden id=restore type=file accept=".json"><button onclick="settings()"><i data-i="set"></i>현장 설정</button></aside>
 <main><header><div><h1>보건점검일지</h1><small id=site></small></div><div class=row><small id=statusText></small><button onclick="preview()"><i data-i="print"></i>인쇄 미리보기</button><button class=green onclick="save(true)"><i data-i="save"></i>저장</button></div></header>
 <section><div class="row spread"><div class=row><input type=date id=date aria-label="작성일" onchange="openDay(this.value)"><b id=weekday></b></div><div class=fields><label>사무직<input id=a type=number min=0>명</label><label>기술자<input id=b type=number min=0>명</label><label>금일 재해<input id=c type=number min=0>건</label></div></div><div class=metrics id=metrics></div></section>
 <article><nav><button id=tab0 onclick="render(0)"><i data-i="clip"></i>점검 및 조치결과</button><button id=tab1 onclick="render(1)"><i data-i="pic"></i>사진대지</button></nav><div id=content></div></article>
 <div class="row spread bar"><small>이 브라우저에 자동 저장됩니다. 정기적으로 데이터를 백업하세요.</small><button onclick="removeDay()">일지 삭제</button></div></main>
-<dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=approval1"></script></html>
+<dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=names1"></script></html>

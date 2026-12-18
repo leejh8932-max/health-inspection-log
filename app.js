@@ -8,6 +8,9 @@ req.onerror=()=>alert('브라우저 저장소를 열 수 없습니다.')
 req.onsuccess=()=>{db=req.result;let r=db.transaction('data').objectStore('data').get('all');r.onsuccess=()=>{state=r.result||state;openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}))}}
 function save(explicit=false){
  state.logs[key]=v
+ persist(explicit)
+}
+function persist(explicit){
  let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all')
  statusText.textContent='저장 중'
  tx.oncomplete=()=>statusText.textContent=explicit?'✓ 저장 완료':'✓ 자동 저장됨'
@@ -44,8 +47,75 @@ function progress(){count.textContent=v.r.filter(s=>s.trim()).length}
 function isGood(row){
  return row[6]===undefined ? !!row[4]?.endsWith('상태 양호')&&!row[5]&&!row[1] : row[6]==='good'
 }
+const presetLabels=['업체명','공종명']
+function presets(source=state){
+ return presetLabels.map((_,k)=>{
+  const list=source.presets?.[k]
+  return Array.isArray(list)?list.filter(x=>typeof x==='string'&&x.trim()):[]
+ })
+}
+function nameFields(row,i){
+ const parts=row.slice(8,10)
+ if(parts.length!==2){
+  const [company,...trade]=(row[3]||'').split('/')
+  parts.splice(0,2,company,trade.join('/'))
+ }
+ const lists=presets()
+ return presetLabels.map((label,k)=>`<div class="picker">
+  <label for="name-${i}-${k}">${label}</label>
+  <div><input id="name-${i}-${k}" placeholder="직접 입력" value="${esc(parts[k])}" oninput="saveNames(${i})">
+  <select aria-label="${label} 목록" onchange="chooseName(this,${i},${k})">
+   <option value="">목록</option>
+   ${lists[k].map((x,j)=>`<option value="${j}">${esc(x)}</option>`).join('')}
+   <option value="manage">＋ 추가·삭제</option>
+  </select></div></div>`).join('')
+}
+function saveNames(i){
+ const row=v.p[i]
+ const parts=presetLabels.map((_,k)=>document.getElementById('name-'+i+'-'+k).value)
+ row[8]=parts[0];row[9]=parts[1]
+ row[3]=parts.map(x=>x.trim()).filter(Boolean).join('/')
+ save()
+}
+function chooseName(select,i,k){
+ const value=select.value
+ select.value=''
+ if(value==='manage')return manageNames(k)
+ if(value==='')return
+ document.getElementById('name-'+i+'-'+k).value=presets()[k][+value]
+ saveNames(i)
+}
+function manageNames(focus=0){
+ const draft=presets()
+ show('업체·공종 목록 관리','<small>모든 날짜에서 사용할 수 있습니다. 목록에서 삭제해도 작성한 일지는 유지됩니다.</small>'+
+ presetLabels.map((label,k)=>`<form class="names"><h3>${label}</h3><div class="addName"><input aria-label="새 ${label}" placeholder="${label} 입력"><button>추가</button></div><div class="tags"></div></form>`).join(''),()=>{
+  forms.forEach(form=>form.addItem())
+  state.presets=draft
+  persist(false)
+  renderPhotos()
+ })
+ const forms=[...modal.querySelectorAll('form')]
+ forms.forEach((form,k)=>{
+  const input=form.querySelector('input'),tags=form.querySelector('.tags')
+  function draw(){
+   tags.innerHTML=draft[k].map((x,j)=>`<button type="button" aria-label="${esc(x)} 삭제" data-index="${j}">${esc(x)} ×</button>`).join('')||'<small>등록된 항목이 없습니다.</small>'
+  }
+  tags.onclick=e=>{
+   if(e.target.matches('button')){draft[k].splice(+e.target.dataset.index,1);draw()}
+  }
+  form.addItem=()=>{
+   const x=input.value.trim()
+   if(x&&!draft[k].includes(x))draft[k].push(x)
+   input.value='';draw()
+  }
+  form.onsubmit=e=>{e.preventDefault();form.addItem();input.focus()}
+  draw()
+ })
+ applyBtn.textContent='목록 저장'
+ forms[focus].querySelector('input').focus()
+}
 function renderPhotos(){
- content.innerHTML='<div class="bar"><small>사진을 복사한 뒤 원하는 사진 칸을 클릭하고 Ctrl+V를 누르세요. Mac에서는 ⌘+V를 사용하세요.</small></div>'+v.p.map((row,i)=>{
+ content.innerHTML='<div class="bar row spread"><button onclick="manageNames()">업체·공종 목록 관리</button><small>사진을 복사한 뒤 원하는 사진 칸을 클릭하고 Ctrl+V를 누르세요. Mac에서는 ⌘+V를 사용하세요.</small></div>'+v.p.map((row,i)=>{
   const good=isGood(row)
   return `<section class="entry">
    <div class="row spread"><b>사진 ${i+1}</b>
@@ -60,7 +130,7 @@ function renderPhotos(){
      <input hidden type=file accept="image/*" onchange="putPhoto(this.files[0],${i},${j});this.value=''">
      ${row[j]?`<button onclick="v.p[${i}][${j}]='';save();renderPhotos()">삭제</button>`:''}</div>
     </div>`}).join('')}
-    <div>${['위치','업체/공종명',good?'양호사항':'조치 전','조치 후'].slice(0,good?3:4).map((label,j)=>`<label>${label}<input value="${esc(row[j+2])}" oninput="v.p[${i}][${j+2}]=this.value;save()"></label>`).join('')}</div>
+    <div>${['위치','업체/공종명',good?'양호사항':'조치 전','조치 후'].slice(0,good?3:4).map((label,j)=>j===1?nameFields(row,i):`<label>${label}<input value="${esc(row[j+2])}" oninput="v.p[${i}][${j+2}]=this.value;save()"></label>`).join('')}</div>
    </div></section>`
  }).join('')
 }
@@ -95,7 +165,7 @@ function bulk(s='',i=0){show('일괄 붙여넣기',(i+1)+'번부터 한 줄씩 �
 async function copyAll(){let s=v.r.map(x=>x.replace(/\n/g,' ')).join('\n')+'\n';try{await navigator.clipboard.writeText(s);statusText.textContent='✓ 복사 완료'}catch{bulk(s);batch.select()}}
 function settings(){show('현장 설정','<small>첫 일지 직전 기준입니다. 모든 일지를 다시 계산합니다. 근로자가 0명이어도 일지 날짜마다 작업일을 하루씩 더하며 재해가 발생한 날 무재해 시간은 0으로 초기화됩니다.</small><p>'+['공사명','기초 누계 인원','기초 작업 일수','기초 무재해 시간','기초 재해 건수','1인당 하루 근로시간'].map((s,i)=>s+'<input '+(i?'type=number min=0':'')+' value="'+esc(state.base[i])+'">').join('')+'</p>',()=>{state.base=Array.from(modal.querySelectorAll('input'),(x,i)=>i?Math.max(0,+x.value):x.value);save();openDay(key)})}
 function backup(){let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(state)]));link.download='보건점검일지-'+key+'.json';link.click()}
-restore.onchange=async()=>{try{let x=JSON.parse(await restore.files[0].text());if(x.base.length!==6||!Object.keys(x.logs).length||Object.entries(x.logs).some(([k,l])=>!/^\d{4}-\d\d-\d\d$/.test(k)||l.r.length!==23||l.p.length!==4))throw Error();if(confirm('현재 기록 전체를 백업으로 교체할까요?')){state=x;openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));save()}}catch{alert('백업 파일을 확인하세요.')}restore.value=''}
+restore.onchange=async()=>{try{let x=JSON.parse(await restore.files[0].text());if(x.base.length!==6||(!Object.keys(x.logs).length&&!presets(x).some(a=>a.length))||Object.entries(x.logs).some(([k,l])=>!/^\d{4}-\d\d-\d\d$/.test(k)||l.r.length!==23||l.p.length!==4))throw Error();if(confirm('현재 기록 전체를 백업으로 교체할까요?')){state=x;openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));persist(false)}}catch{alert('백업 파일을 확인하세요.')}restore.value=''}
 function removeDay(){if(!state.logs[key])return openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));if(!confirm(key+' 기록을 삭제할까요?'))return;delete state.logs[key];let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all');openDay(days()[0]||key)}
 function build(){
  let [n,total,d,h,acc]=stats(),html='<header><b>A4 인쇄 · 실제 크기 100%</b><div class=row><label><input type=checkbox checked onchange="document.querySelectorAll(\'.page\')[1].hidden=!this.checked">사진대지 포함</label><button onclick="closePaper()">닫기</button><button class=green onclick="window.print()">인쇄 / PDF 저장</button></div></header>'
