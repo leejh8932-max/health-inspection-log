@@ -225,7 +225,8 @@ function renderOriginal(){
  const text=category?raw.replace(/^(\d+\.)\s*/, '$1 ').replace(/\s*\n\s*/g,'\n'):raw;
  const height=y[bottomIndex+1]-y[ri],w=x[end]-x[c-1];
  const unitPrice=tab===3&&c===6&&r>3&&typeof value==='number';
- const align=unitPrice?'right':style.align||((typeof value==='number')?'right':'left'),vert=style.vert==='top'?'flex-start':style.vert==='bottom'?'flex-end':'center';
+ const rightTotal=(tab===3&&record.src===61&&c===7)||(tab===1&&record.src===24&&c===4);
+ const align=unitPrice||rightTotal?'right':style.align||((typeof value==='number')?'right':'left'),vert=style.vert==='top'?'flex-start':style.vert==='bottom'?'flex-end':'center';
  const border=style.edges.map(v=>v.replace(/^([\d.]+)pt/,(_,n)=>(n*scale)+'pt'));
  if(tab===1||tab===2){
  const firstTableRow=tab===1?2:3,lastTableRow=tab===1?24:14;
@@ -248,7 +249,7 @@ function renderOriginal(){
  }
  let css=['left:'+(offsetX+x[c-1])+'pt','top:'+(offsetY+y[ri])+'pt','width:'+w+'pt','height:'+height+'pt','align-items:'+vert,'background:'+style.bg,'color:'+style.fg,'font-family:'+style.font+',굴림,sans-serif','font-weight:'+(style.b?'bold':'normal'),'font-size:'+style.sz*scale+'pt','text-align:'+align,'font-style:'+(style.i?'italic':'normal'),'text-decoration:'+(style.ul?'underline':'none'),'padding:0 '+scale+'pt',...border.map((b,i)=>'border-'+['top','right','bottom','left'][i]+':'+b)].join(';');
  if(tab===3&&r>3&&[3,6,7].includes(c)&&(align==='left'||align==='right')){
-  css+=';padding-'+align+':calc(1em + '+scale+'pt)'
+  css+=';padding-'+align+':'+(c===7?12*scale+'pt':'calc(1em + '+scale+'pt)')
  }
  if(category)css+=';text-align:left;align-items:center;padding:0 3pt 0 5pt;line-height:1.22;font-size:'+11*scale+'pt';
  if(category&&text.startsWith('7. '))css+=';white-space:pre';
