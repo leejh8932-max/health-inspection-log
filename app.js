@@ -37,11 +37,55 @@ function stats(){
 const groups={0:['개인보호구',1],1:['건강관리',4],5:['유해화학 물질관리',5],10:['유해인자 작업관리',4],14:['위생관리 정리정돈',2],16:['비품관리',1],17:['보건표지판',1],18:['계절별 취약요인',2],20:['정리정돈',1],21:['추가위험사항',2]}
 function render(t){
  tab=t;tab0.className=t?'':'on';tab1.className=t?'on':''
- if(t){content.innerHTML=v.p.map((row,i)=>'<div class=photo>'+row.slice(0,2).map((src,j)=>'<label>'+ (j?'조치 후':'조치 전 / 양호')+'<img alt="사진 선택" '+(src?'src="'+esc(src)+'"':'')+'><input type=file accept="image/*" onchange="photo(this,'+i+','+j+')">'+(src?'<button onclick="v.p['+i+']['+j+']=\'\';save();render(1);return false">삭제</button>':'')+'</label>').join('')+'<div>'+['위치','업체/공종명','조치 전 또는 양호사항','조치 후'].map((s,j)=>'<label>'+s+'<input value="'+esc(row[j+2])+'" oninput="v.p['+i+']['+(j+2)+']=this.value;save()"></label>').join('')+'</div></div>').join('');return}
+ if(t){for(const row of v.p)if(row[6]===undefined)row[6]=isGood(row)?"good":"pair";renderPhotos();return}
  content.innerHTML='<div class="row spread bar"><div>작성 완료　<b id=count></b> / 23</div><div class=row><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</table><div class=bar>기타 사항<br><br><textarea oninput="v.n=this.value;save()">'+esc(v.n)+'</textarea></div>';progress()
 }
 function progress(){count.textContent=v.r.filter(s=>s.trim()).length}
-async function photo(input,i,j){let file=input.files[0];if(!file)return;let log=v,img=await createImageBitmap(file),cv=document.createElement('canvas'),s=Math.min(1,950/Math.max(img.width,img.height));cv.width=img.width*s;cv.height=img.height*s;cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);log.p[i][j]=cv.toDataURL('image/jpeg',.8);if(log===v){save();render(1)}}
+function isGood(row){
+ return row[6]===undefined ? !!row[4]?.endsWith('상태 양호')&&!row[5]&&!row[1] : row[6]==='good'
+}
+function renderPhotos(){
+ content.innerHTML='<div class="bar"><small>사진을 복사한 뒤 원하는 사진 칸을 클릭하고 Ctrl+V를 누르세요. Mac에서는 ⌘+V를 사용하세요.</small></div>'+v.p.map((row,i)=>{
+  const good=isGood(row)
+  return `<section class="entry">
+   <div class="row spread"><b>사진 ${i+1}</b>
+    <div class="row">${['조치 전·후','양호사진'].map((name,j)=>`<label><input type="radio" name="mode${i}" ${good===!!j?'checked':''} onchange="v.p[${i}][6]='${j?'good':'pair'}';save();renderPhotos()"> ${name}</label>`).join('')}</div>
+   </div>
+   <div class="photo">
+    ${(good?['양호사진']:['조치 전','조치 후']).map((name,j)=>`<div class="${good?'wide':''}">
+     <button class="slot" aria-label="${i+1}번 ${name}" onpaste="pasteImage(event,${i},${j})" onclick="this.focus()">
+     ${row[j]?`<img src="${esc(row[j])}" alt="${name}">`:icon('pic')}
+     ${name} · Ctrl+V</button>
+     <div class="row"><button onclick="this.nextElementSibling.click()">파일 선택</button>
+     <input hidden type=file accept="image/*" onchange="putPhoto(this.files[0],${i},${j});this.value=''">
+     ${row[j]?`<button onclick="v.p[${i}][${j}]='';save();renderPhotos()">삭제</button>`:''}</div>
+    </div>`).join('')}
+    <div>${['위치','업체/공종명',good?'양호사항':'조치 전','조치 후'].slice(0,good?3:4).map((label,j)=>`<label>${label}<input value="${esc(row[j+2])}" oninput="v.p[${i}][${j+2}]=this.value;save()"></label>`).join('')}</div>
+   </div></section>`
+ }).join('')
+}
+function pasteImage(event,i,j){
+ event.preventDefault()
+ const file=Array.from(event.clipboardData.files).find(f=>f.type.startsWith('image/'))
+ if(file)putPhoto(file,i,j)
+ else alert('이미지 파일이나 캡처한 사진을 복사해 주세요.')
+}
+async function putPhoto(file,i,j){
+ if(!file)return
+ const log=v
+ try{
+  const img=await createImageBitmap(file)
+  const cv=document.createElement('canvas'),s=Math.min(1,950/Math.max(img.width,img.height))
+  cv.width=Math.max(1,Math.round(img.width*s))
+  cv.height=Math.max(1,Math.round(img.height*s))
+  cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height)
+  img.close()
+  if(log!==v)return alert('날짜가 변경되어 사진을 등록하지 않았습니다.')
+  log.p[i][j]=cv.toDataURL('image/jpeg',.85)
+  save()
+  if(tab===1)renderPhotos()
+ }catch{alert('사진을 등록하지 못했습니다. PNG 또는 JPG 파일로 다시 시도하세요.')}
+}
 function show(title,body,fn){modal.innerHTML='<h2>'+title+'</h2><br>'+body+'<br><div class="row spread"><button onclick="modal.close()">취소</button><button id=applyBtn class=green>확인</button></div>';modal.showModal();applyBtn.onclick=()=>{if(fn()!==false)modal.close()}}
 function newDay(){show('일지 날짜 선택','<input type=date id=nextDate>',()=>{if(!nextDate.value)return false;openDay(nextDate.value)});nextDate.valueAsNumber=Date.parse(key)+86400000}
 function previous(){let ks=days().filter(k=>k<key);if(!ks.length)return alert('이전 기록이 없습니다.');show('이전 결과 불러오기','현재 결과 23개를 선택한 날짜의 내용으로 교체합니다.<p><select id=prior>'+ks.map(k=>'<option>'+k+'</option>').join('')+'</select></p>',()=>{let l=state.logs[prior.value];v.r=l.r.map(s=>s.replace('근로자 '+(l.a+l.b)+'명','근로자 '+(v.a+v.b)+'명'));save();render(0)})}
@@ -55,9 +99,9 @@ restore.onchange=async()=>{try{let x=JSON.parse(await restore.files[0].text());i
 function removeDay(){if(!state.logs[key])return openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));if(!confirm(key+' 기록을 삭제할까요?'))return;delete state.logs[key];let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all');openDay(days()[0]||key)}
 function build(){
  let [n,total,d,h,acc]=stats(),html='<header><b>A4 인쇄 · 실제 크기 100%</b><div class=row><label><input type=checkbox checked onchange="document.querySelectorAll(\'.page\')[1].hidden=!this.checked">사진대지 포함</label><button onclick="closePaper()">닫기</button><button class=green onclick="window.print()">인쇄 / PDF 저장</button></div></header>'
- function box(x,y,w,height,s,size=10,align='flex-start',img=false){
+ function box(x,y,w,height,s,size=10,align='flex-start',img=false,style=""){
  let pos='left:'+x/5.9532+'%;top:'+y/8.4192+'%;width:'+w/5.9532+'%;height:'+height/8.4192+'%;'
- html+=img?'<img style="'+pos+'" src="'+esc(s)+'">':'<div style="'+pos+'font-size:'+size+'pt;justify-content:'+align+'">'+esc(s)+'</div>'}
+ html+=img?'<img style="'+pos+'" src="'+esc(s)+'">':'<div style="'+pos+style+';font-size:'+size+'pt;justify-content:'+align+'">'+esc(s)+'</div>'}
  function page(i){html+='<div class=page>';box(0,0,595.32,841.92,'form'+i+'.png',0,'',true)}
  page(0);box(40,119,380,22,'공    사    명  :  '+state.base[0]);box(422,119,135,22,key.replace('-','년 ').replace('-','월 ')+'일  '+dayName(key),10,'flex-end')
  ;[v.a,v.b,n].forEach((s,i)=>box(87,167+i*20.2,45,18,s+'명',10,'flex-end'))
@@ -66,10 +110,13 @@ function build(){
  v.r.forEach((s,i)=>box(355,Y[i]+1,202,Y[i+1]-Y[i]-2,s,7))
  box(139,776,418,39,v.n,9);html+='</div>';page(1)
  v.p.forEach((r,i)=>{let y=126+i*140.2
- for(let j=0;j<2;j++)if(r[j])box(53+j*151,y+1,146,135,r[j],0,'',true)
+ const good=isGood(r)
+ if(good){
+  box(52,y+.4,300,138.6,'',10,'flex-start',false,'background:white')
+  if(r[0])box(53,y+1,297,135,r[0],0,'',true)
+ }else for(let j=0;j<2;j++)if(r[j])box(53+j*151,y+1,146,135,r[j],0,'',true)
  box(355,y,171,22,'■ 위치 : '+r[2],9);box(355,y+23,171,22,'■ 업체/공종명 : '+r[3],9)
- let good=r[4]?.endsWith('상태 양호')&&!r[5]
- box(359,y+46,166,43,(good?'▷양호사항':'▷조치 前')+'\n - '+r[4],9)
+ box(359,y+46,166,good?86:43,(good?'▷양호사항':'▷조치 前')+'\n - '+r[4],9)
  if(!good)box(359,y+90,166,43,'▷조치 後\n - '+r[5],9)
  })
  paper.innerHTML=html+'</div>'
