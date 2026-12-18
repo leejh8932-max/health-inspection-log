@@ -103,7 +103,21 @@ function build(){
  let pos='left:'+x/5.9532+'%;top:'+y/8.4192+'%;width:'+w/5.9532+'%;height:'+height/8.4192+'%;'
  html+=img?'<img style="'+pos+style+'" src="'+esc(s)+'">':'<div style="'+pos+style+';font-size:'+size+'pt;justify-content:'+align+'">'+esc(s)+'</div>'}
  function page(i){html+='<div class=page>';box(0,0,595.32,841.92,'form'+i+'.png',0,'',true)}
- page(0);box(40,119,380,22,'공    사    명  :  '+state.base[0]);box(422,119,135,22,key.replace('-','년 ').replace('-','월 ')+'일  '+dayName(key),10,'flex-end')
+ page(0)
+ // Match the original 1786 × 2526 form. Divide the signature area into three equal columns.
+ html+=`<svg xmlns="http://www.w3.org/2000/svg" aria-label="결재란" viewBox="0 0 621 194" preserveAspectRatio="none"
+   style="left:${1059.5/1786*100}%;top:${158/2526*100}%;width:${621/1786*100}%;height:${194/2526*100}%;stroke:none;overflow:visible">
+   <rect width="621" height="194" fill="white"/>
+   <rect width="621" height="60" fill="#d9d9d9"/>
+   <path d="M0 0V194 M207 0V194 M414 0V194 M0 60H621 M0 194H621" stroke="#808080" stroke-width="3"/>
+   <path d="M207 194L414 60" stroke="black" stroke-width="1.5" stroke-linecap="butt"/>
+   <g fill="black" text-anchor="middle" font-size="27" font-family="Malgun Gothic, sans-serif">
+     <text x="103.5" y="39">작　성</text>
+     <text x="310.5" y="39">검　토</text>
+     <text x="517.5" y="39">승　인</text>
+   </g>
+ </svg>`
+ box(40,119,380,22,'공    사    명  :  '+state.base[0]);box(422,119,135,22,key.replace('-','년 ').replace('-','월 ')+'일  '+dayName(key),10,'flex-end')
  ;[v.a,v.b,n].forEach((s,i)=>box(87,167+i*20.2,45,18,s+'명',10,'flex-end'))
  ;[[138,87,num(total)+' 명'],[230,87,d+'일'],[322,90,num(h)+' 시간']].forEach(([x,w,s])=>box(x,167,w,58,s,10,'flex-end'))
  box(418,187,77,37,v.c,10,'center');box(499,187,60,37,acc,10,'center')
