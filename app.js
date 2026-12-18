@@ -41,7 +41,16 @@ const groups={0:['개인보호구',1],1:['건강관리',4],5:['유해화학 물�
 function render(t){
  tab=t;tab0.className=t?'':'on';tab1.className=t?'on':''
  if(t){for(const row of v.p)if(row[6]===undefined)row[6]=isGood(row)?"good":"pair";renderPhotos();return}
- content.innerHTML='<div class="row spread bar"><div>작성 완료　<b id=count></b> / 23</div><div class=row><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</table><div class=bar>기타 사항<br><br><textarea oninput="v.n=this.value;save()">'+esc(v.n)+'</textarea></div>';progress()
+ content.innerHTML='<div class="row spread bar"><div>작성 완료　<b id=count></b> / 23</div><div class=row><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</table><div class=bar><div class="row spread"><label for="notes">기타 사항</label><div class="row"><button onclick="addNote(this.textContent)">보건관리자 공석</button><button onclick="addNote(this.textContent)">현장 휴무</button></div></div><br><textarea id="notes" rows="3" oninput="v.n=this.value;save()">'+esc(v.n)+'</textarea></div>';progress()
+}
+function addNote(phrase){
+ const field=document.getElementById('notes')
+ if(field.value.split('\n').some(line=>line.trim()===phrase))return
+ const separator=field.value&&!field.value.endsWith('\n')?'\n':''
+ field.value+=separator+phrase
+ field.scrollTop=field.scrollHeight
+ v.n=field.value
+ save()
 }
 function progress(){count.textContent=v.r.filter(s=>s.trim()).length}
 function isGood(row){
