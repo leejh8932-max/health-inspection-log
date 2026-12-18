@@ -28,7 +28,7 @@ function stats(){
  let [,total,d,h,acc,hours]=state.base
  for(let [k,l] of Object.entries({...state.logs,[key]:v}).sort(([x],[y])=>x.localeCompare(y))){
  if(k>key)break
- let n=l.a+l.b;total+=n;if(n)d++;acc+=l.c;h=l.c?0:h+n*hours
+ let n=l.a+l.b;total+=n;d++;acc+=l.c;h=l.c?0:h+n*hours
  }
  let vals=[v.a+v.b,total,d,h,acc]
  metrics.innerHTML=vals.slice(0,4).map((x,i)=>'<div class=metric><small>'+icon(['people','people','cal','clock'][i])+['금일 인원','누계 인원','작업 일수','무재해 달성'][i]+'</small><br><b>'+num(x)+'</b>'+['명','명','일','시간'][i]+'</div>').join('')
@@ -93,7 +93,7 @@ function lines(s){return s.replace(/\r/g,'').replace(/\n$/,'').split('\n').map(x
 function pasteRows(e,i){let s=e.clipboardData.getData('text/plain');if(lines(s).length>1){e.preventDefault();bulk(s,i)}}
 function bulk(s='',i=0){show('일괄 붙여넣기',(i+1)+'번부터 한 줄씩 순서대로 반영합니다. 여러 열은 마지막 열만 사용합니다. 빈 줄은 해당 칸을 비웁니다.<textarea rows=13 id=batch>'+esc(s)+'</textarea>',()=>{let arr=lines(batch.value);if(arr.length+i>23){alert('최대 '+(23-i)+'줄까지 가능합니다.');return false}v.r.splice(i,arr.length,...arr);save();render(0)});batch.focus()}
 async function copyAll(){let s=v.r.map(x=>x.replace(/\n/g,' ')).join('\n')+'\n';try{await navigator.clipboard.writeText(s);statusText.textContent='✓ 복사 완료'}catch{bulk(s);batch.select()}}
-function settings(){show('현장 설정','<small>첫 일지 직전 기준입니다. 모든 일지를 다시 계산합니다. 인원이 있는 날만 작업일로 계산하며 재해가 발생한 날 무재해 시간은 0으로 초기화됩니다.</small><p>'+['공사명','기초 누계 인원','기초 작업 일수','기초 무재해 시간','기초 재해 건수','1인당 하루 근로시간'].map((s,i)=>s+'<input '+(i?'type=number min=0':'')+' value="'+esc(state.base[i])+'">').join('')+'</p>',()=>{state.base=Array.from(modal.querySelectorAll('input'),(x,i)=>i?Math.max(0,+x.value):x.value);save();openDay(key)})}
+function settings(){show('현장 설정','<small>첫 일지 직전 기준입니다. 모든 일지를 다시 계산합니다. 근로자가 0명이어도 일지 날짜마다 작업일을 하루씩 더하며 재해가 발생한 날 무재해 시간은 0으로 초기화됩니다.</small><p>'+['공사명','기초 누계 인원','기초 작업 일수','기초 무재해 시간','기초 재해 건수','1인당 하루 근로시간'].map((s,i)=>s+'<input '+(i?'type=number min=0':'')+' value="'+esc(state.base[i])+'">').join('')+'</p>',()=>{state.base=Array.from(modal.querySelectorAll('input'),(x,i)=>i?Math.max(0,+x.value):x.value);save();openDay(key)})}
 function backup(){let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(state)]));link.download='보건점검일지-'+key+'.json';link.click()}
 restore.onchange=async()=>{try{let x=JSON.parse(await restore.files[0].text());if(x.base.length!==6||!Object.keys(x.logs).length||Object.entries(x.logs).some(([k,l])=>!/^\d{4}-\d\d-\d\d$/.test(k)||l.r.length!==23||l.p.length!==4))throw Error();if(confirm('현재 기록 전체를 백업으로 교체할까요?')){state=x;openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));save()}}catch{alert('백업 파일을 확인하세요.')}restore.value=''}
 function removeDay(){if(!state.logs[key])return openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));if(!confirm(key+' 기록을 삭제할까요?'))return;delete state.logs[key];let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all');openDay(days()[0]||key)}
