@@ -220,7 +220,10 @@ function renderOriginal(){
  if(merge){let [a,b,e,f]=merge;if(c!==b||(ri&&ids[ri-1]>=a&&ids[ri-1]<=e))continue;
  end=f;start=a;while(bottomIndex+1<ids.length&&ids[bottomIndex+1]<=e&&ids[bottomIndex+1]===ids[bottomIndex]+1)bottomIndex++}
  const record=rows[start-1],style=s.styles[s.cells[(c===1&&record.categoryStyleRow||record.src)-1][c-1][0]],value=record.values[c-1];
- const text=displayValue(value,style.fmt),height=y[bottomIndex+1]-y[ri],w=x[end]-x[c-1];
+ const category=tab===3&&c===1&&end===1&&r>3;
+ const raw=displayValue(value,style.fmt);
+ const text=category?raw.replace(/^(\d+\.)\s*/, '$1 ').replace(/\s*\n\s*/g,'\n'):raw;
+ const height=y[bottomIndex+1]-y[ri],w=x[end]-x[c-1];
  const align=style.align||((typeof value==='number')?'right':'left'),vert=style.vert==='top'?'flex-start':style.vert==='bottom'?'flex-end':'center';
  const border=style.edges.map(v=>v.replace(/^([\d.]+)pt/,(_,n)=>(n*scale)+'pt'));
  if(tab===1||tab===2){
@@ -242,7 +245,8 @@ function renderOriginal(){
  if(ri>0)border[0]=inner;
  if(c>1)border[3]=inner;
  }
- const css=['left:'+(offsetX+x[c-1])+'pt','top:'+(offsetY+y[ri])+'pt','width:'+w+'pt','height:'+height+'pt','align-items:'+vert,'background:'+style.bg,'color:'+style.fg,'font-family:'+style.font+',굴림,sans-serif','font-weight:'+(style.b?'bold':'normal'),'font-size:'+style.sz*scale+'pt','text-align:'+align,'font-style:'+(style.i?'italic':'normal'),'text-decoration:'+(style.ul?'underline':'none'),'padding:0 '+scale+'pt',...border.map((b,i)=>'border-'+['top','right','bottom','left'][i]+':'+b)].join(';');
+ let css=['left:'+(offsetX+x[c-1])+'pt','top:'+(offsetY+y[ri])+'pt','width:'+w+'pt','height:'+height+'pt','align-items:'+vert,'background:'+style.bg,'color:'+style.fg,'font-family:'+style.font+',굴림,sans-serif','font-weight:'+(style.b?'bold':'normal'),'font-size:'+style.sz*scale+'pt','text-align:'+align,'font-style:'+(style.i?'italic':'normal'),'text-decoration:'+(style.ul?'underline':'none'),'padding:0 '+scale+'pt',...border.map((b,i)=>'border-'+['top','right','bottom','left'][i]+':'+b)].join(';');
+ if(category)css+=';text-align:left;align-items:center;padding:0 3pt 0 5pt;line-height:1.22;font-size:'+11*scale+'pt';
  out+='<div class="xCell" style="'+esc(css)+'"><span>'+esc(text)+'</span></div>'
  }});
  if(tab===3){
