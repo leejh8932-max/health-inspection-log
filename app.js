@@ -305,35 +305,26 @@ function selectPrintDays(){
  if(!dates.length)return alert('먼저 일지를 저장해 주세요.')
  const dlg=document.getElementById('batch')
  dlg.innerHTML=`<h2>여러 날짜 인쇄</h2>
- <p>저장된 일지를 선택하세요. 오래된 날짜부터 인쇄합니다.</p>
- <div class="row"><label>시작일<input type="date" value="${dates.at(-1)}"></label>
- <label>종료일<input type="date" value="${dates[0]}"></label>
- <button id="useRange">기간 선택</button></div>
- <div class="row spread"><label><input type="checkbox" id="allDays"> 전체 선택</label><b></b></div>
- <div class="choices">${dates.map(k=>`<label><input type="checkbox" value="${k}"> ${k.replaceAll('-','.')} (${dayName(k)})</label>`).join('')}</div>
- <label><input type="checkbox" id="withPhotos" checked> 사진대지 포함</label>
+ <p>기간 내 저장된 일지를 오래된 날짜부터 인쇄합니다.</p>
+ <div class="row rangeFields"><label>시작일<input type="date" value="${dates.at(-1)}"></label>
+ <label>종료일<input type="date" value="${dates[0]}"></label></div>
+ <div class="row spread"><label><input type="checkbox" id="withPhotos" checked> 사진대지 포함</label>
+ <output aria-live="polite"></output></div>
  <div class="row spread"><button onclick="batch.close()">취소</button><button class="green" id="seeDays">인쇄 미리보기</button></div>`
- const boxes=[...dlg.querySelectorAll('.choices input')]
  const [start,end]=dlg.querySelectorAll('[type=date]')
- const all=dlg.querySelector('#allDays'),see=dlg.querySelector('#seeDays')
- const selected=()=>boxes.filter(b=>b.checked).map(b=>b.value).reverse()
+ const photos=dlg.querySelector('#withPhotos'),see=dlg.querySelector('#seeDays')
+ const selected=()=>dates.filter(k=>k>=start.value&&k<=end.value).reverse()
  function update(){
-  const n=selected().length
-  dlg.querySelector('b').textContent=n+'일 선택 · '+n*(dlg.querySelector('#withPhotos').checked?2:1)+'쪽'
-  all.checked=n===dates.length
-  all.indeterminate=n>0&&!all.checked
+  const n=start.value&&end.value?selected().length:0
   see.disabled=!n
+  dlg.querySelector('output').textContent=!start.value||!end.value?'기간을 입력하세요.':
+   start.value>end.value?'시작일이 종료일보다 늦습니다.':
+   n?n+'일 · '+n*(photos.checked?2:1)+'쪽':'기간 내 저장된 일지가 없습니다.'
  }
- dlg.onchange=update
- all.onchange=()=>boxes.forEach(b=>b.checked=all.checked)
- dlg.querySelector('#useRange').onclick=()=>{
-  if(!start.value||!end.value||start.value>end.value)return alert('시작일과 종료일을 확인하세요.')
-  boxes.forEach(b=>b.checked=b.value>=start.value&&b.value<=end.value)
-  update()
- }
+ dlg.oninput=update
  see.onclick=()=>{
   dlg.close()
-  preview(selected(),dlg.querySelector('#withPhotos').checked)
+  preview(selected(),photos.checked)
  }
  update()
  dlg.showModal()
