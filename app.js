@@ -145,6 +145,72 @@ function manageNames(){
  applyBtn.textContent='목록 저장'
  draw();input.focus()
 }
+function photoLayout(row,j){
+ const a=row[10]?.[j]||{}
+ const limit=(n,min,max,d)=>Number.isFinite(n)?Math.max(min,Math.min(max,n)):d
+ return {x:limit(a.x,0,100,50),y:limit(a.y,0,100,50),zoom:limit(a.zoom,10,400,100),
+  fill:typeof a.fill==='boolean'?a.fill:isGood(row)}
+}
+function frameStyle(a){
+ return `--cx:${a.x}%;--cy:${a.y}%;--zoom:${a.zoom}%;`
+}
+function photoFrame(row,j,pos=''){
+ const a=photoLayout(row,j)
+ return `<span class="journalFrame" style="${pos}${frameStyle(a)}" data-fill="${a.fill}"><img draggable="false" alt="" onload="sizeJournalImage(this)" src="${esc(row[j])}"></span>`
+}
+function sizeJournalImage(img){
+ if(!img.naturalWidth)return
+ const wide=img.naturalWidth*135>img.naturalHeight*146
+ const byHeight=wide===(img.parentElement.dataset.fill==='true')
+ img.style.width=byHeight?'auto':'var(--zoom)'
+ img.style.height=byHeight?'var(--zoom)':'auto'
+}
+function bindPhotoTools(tools){
+ const j=Number(tools.dataset.photo),row=v.p[tools.dataset.row]
+ const frame=tools.parentElement.querySelector('.journalFrame')
+ const slider=tools.querySelector('input'),output=tools.querySelector('output')
+ const a=photoLayout(row,j)
+ function update(){
+  frame.style.cssText=frameStyle(a)
+  frame.dataset.fill=a.fill
+  sizeJournalImage(frame.firstElementChild)
+  slider.value=a.zoom
+  output.value=a.zoom+'%'
+  if(!row[10]||typeof row[10]!=='object')row[10]={}
+  row[10][j]={...a}
+ }
+ slider.value=a.zoom
+ output.value=a.zoom+'%'
+ slider.oninput=()=>{a.zoom=Number(slider.value);update()}
+ slider.onchange=()=>save()
+ tools.onclick=e=>{
+  const action=e.target.dataset.action
+  if(!action)return
+  a.x=a.y=50
+  if(action!=='center'){
+   a.zoom=100
+   a.fill=action==='reset'?isGood(row):action==='fill'
+  }
+  update();save()
+ }
+ frame.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return
+  frame.parentElement.focus({preventScroll:true})
+  frame.setPointerCapture(e.pointerId)
+  const {width,height}=frame.getBoundingClientRect(),{x,y}=a
+  const clamp=n=>Math.max(0,Math.min(100,n))
+  frame.onpointermove=m=>{
+   if(m.pointerId!==e.pointerId)return
+   a.x=clamp(x+100*(m.clientX-e.clientX)/width)
+   a.y=clamp(y+100*(m.clientY-e.clientY)/height)
+   update()
+  }
+  frame.onlostpointercapture=()=>{
+   frame.onpointermove=null
+   if(x!==a.x||y!==a.y)save()
+  }
+ }
+}
 function renderPhotos(){
  content.innerHTML='<div class="bar row spread"><button onclick="manageNames()">업체·공종 목록 관리</button><small>사진을 복사한 뒤 원하는 사진 칸을 클릭하고 Ctrl+V를 누르세요. Mac에서는 ⌘+V를 사용하세요.</small></div>'+v.p.map((row,i)=>{
   const good=isGood(row)
@@ -155,15 +221,22 @@ function renderPhotos(){
    <div class="photo">
     ${(good?['양호사진 1','양호사진 2']:['조치 전','조치 후']).map((name,col)=>{const j=good&&col===1?7:col; return `<div class="${good?'good-photo':''}">
      <button class="slot" aria-label="${i+1}번 ${name}" onpaste="pasteImage(event,${i},${j})" onclick="this.focus()">
-     ${row[j]?`<img src="${esc(row[j])}" alt="${name}">`:icon('pic')}
+     ${row[j]?photoFrame(row,j):icon('pic')}
      ${name} · Ctrl+V</button>
+     ${row[j]?`<div class="photoTools" data-row="${i}" data-photo="${j}">
+      <small>사진을 드래그해 위치 조절</small>
+      <label>크기 <input type="range" min="10" max="400" aria-label="${i+1}번 ${name} 크기"><output></output></label>
+      <button data-action="fit">전체 보기</button><button data-action="fill">칸 채우기</button>
+      <button data-action="center">가운데</button><button data-action="reset">초기화</button>
+     </div>`:''}
      <div class="row"><button onclick="this.nextElementSibling.click()">파일 선택</button>
      <input hidden type=file accept="image/*" onchange="putPhoto(this.files[0],${i},${j});this.value=''">
-     ${row[j]?`<button onclick="v.p[${i}][${j}]='';save();renderPhotos()">삭제</button>`:''}</div>
+     ${row[j]?`<button onclick="v.p[${i}][${j}]='';delete v.p[${i}][10]?.[${j}];save();renderPhotos()">삭제</button>`:''}</div>
     </div>`}).join('')}
     <div>${['위치','업체/공종명',good?'양호사항':'조치 전','조치 후'].slice(0,good?3:4).map((label,j)=>j===1?nameFields(row,i):`<label>${label}<input value="${esc(row[j+2])}" oninput="v.p[${i}][${j+2}]=this.value;save()"></label>`).join('')}</div>
    </div></section>`
  }).join('')
+ content.querySelectorAll(".photoTools").forEach(bindPhotoTools)
 }
 function pasteImage(event,i,j){
  event.preventDefault()
@@ -182,6 +255,7 @@ async function putPhoto(file,i,j){
   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height)
   img.close()
   if(log!==v)return alert('날짜가 변경되어 사진을 등록하지 않았습니다.')
+  delete log.p[i][10]?.[j]
   log.p[i][j]=cv.toDataURL('image/jpeg',.85)
   save()
   if(tab===1)renderPhotos()
@@ -229,7 +303,7 @@ function build(){
  // Keep the second satisfactory image separate from the after photo.
  const photos=[r[0],good?r[7]:r[1]]
  photos.forEach((src,col)=>{
-  if(src)box(53+col*151,y+1,146,135,src,0,'',true,good?'object-fit:cover':'')
+  if(src)html+=photoFrame(r,good&&col===1?7:col,`left:${(53+col*151)/5.9532}%;top:${(y+1)/8.4192}%;width:${146/5.9532}%;height:${135/8.4192}%;`)
  })
  box(355,y,171,22,'■ 위치 : '+r[2],9);box(355,y+23,171,22,'■ 업체/공종명 : '+r[3],9)
  box(359,y+46,166,good?86:43,(good?'▷양호사항':'▷조치 前')+'\n - '+r[4],9)

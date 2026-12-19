@@ -22,10 +22,20 @@
 .addName input{margin:0}
 .tags{flex-wrap:wrap;margin-top:10px}
 .tags button{font-size:13px;background:#eff4f8;white-space:normal;overflow-wrap:anywhere;padding:7px 10px}
-.names+details{margin-top:18px}.names+details summary{cursor:pointer}</style>
+.names+details{margin-top:18px}.names+details summary{cursor:pointer}
+.journalFrame{display:block;overflow:hidden;background:white}
+.slot .journalFrame{position:relative;width:100%;aspect-ratio:146/135;touch-action:none;cursor:grab;user-select:none;flex:none}
+.slot .journalFrame:active{cursor:grabbing}
+.entry .photo .journalFrame img,.page .journalFrame img{position:absolute;left:var(--cx);top:var(--cy);transform:translate(-50%,-50%);max-width:none;max-height:none;aspect-ratio:auto;margin:0;pointer-events:none;width:var(--zoom);height:var(--zoom);object-fit:contain}
+.photoTools{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px}
+.photoTools small,.photoTools label{grid-column:1/-1}
+.photoTools label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.photoTools input{flex:1;padding:0;accent-color:#008976;cursor:pointer}
+.photoTools button{font-size:12px;padding:7px 2px}
+</style>
 <aside><a href="./" style="color:#93e4d4;text-decoration:none;margin:0 6px 13px;display:inline-block">← 안전보건관리업무</a><strong><i data-i="shield"></i>보건점검일지</strong><button class=green onclick="newDay()">＋　새 일지 작성</button><small>일지 기록</small><div id=list></div><button onclick="backup()"><i data-i="down"></i>데이터 백업</button><button onclick="restore.click()"><i data-i="up"></i>백업 불러오기</button><input hidden id=restore type=file accept=".json"><button onclick="settings()"><i data-i="set"></i>현장 설정</button></aside>
 <main><header><div><h1>보건점검일지</h1><small id=site></small></div><div class=row><small id=statusText></small><button onclick="preview()"><i data-i="print"></i>인쇄 미리보기</button><button class=green onclick="save(true)"><i data-i="save"></i>저장</button></div></header>
 <section><div class="row spread"><div class=row><input type=date id=date aria-label="작성일" onchange="openDay(this.value)"><b id=weekday></b></div><div class=fields><label>사무직<input id=a type=number min=0>명</label><label>기술자<input id=b type=number min=0>명</label><label>금일 재해<input id=c type=number min=0>건</label></div></div><div class=metrics id=metrics></div></section>
 <article><nav><button id=tab0 onclick="render(0)"><i data-i="clip"></i>점검 및 조치결과</button><button id=tab1 onclick="render(1)"><i data-i="pic"></i>사진대지</button></nav><div id=content></div></article>
 <div class="row spread bar"><small>이 브라우저에 자동 저장됩니다. 정기적으로 데이터를 백업하세요.</small><button onclick="removeDay()">일지 삭제</button></div></main>
-<dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=folder1"></script><script src="folder.js?v=1"></script></html>
+<dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=adjust1"></script><script src="folder.js?v=1"></script></html>
