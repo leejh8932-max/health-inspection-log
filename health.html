@@ -11,6 +11,8 @@
 .entry .photo>div{min-width:0}.entry .good-photo img{height:auto;aspect-ratio:146/135;object-fit:cover}.good-photo .slot{padding:5px;min-height:0;min-block-size:155px;font-size:clamp(11px,1.2vw,14px)}
 .slot{background:#f4f8fa;border:2px dashed #b2c3cd;flex-direction:column;width:100%;min-height:196px;color:#526a7c;margin-bottom:10px}
 .slot:focus{outline:2px solid #008976;background:#e6faf6;color:#007964}
+.slot:has(.journalFrame){background:#bdcbd6;border:2px solid #a8b9c7;color:#233e53}
+.slot .journalFrame{box-shadow:0 0 0 1px #879cab,0 2px 5px #22394d1a}
 .slot svg{width:30px;height:30px}
 @media(max-width:1050px){.entry .photo{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.entry .photo>div:last-child{grid-column:1/-1}.entry .photo .row button{padding:6px;font-size:12px}}
 .page img{object-fit:contain}
