@@ -129,7 +129,8 @@ function report3(print){
 function amountsView(print){
  const d=initReport(),one=tab===1,k=one?'one':'two',a=d[k],sum=[0,1,2].map(j=>a.reduce((v,r)=>v+r[j],0)),ratio=(n,v)=>v?(100*n/v).toFixed(2)+'%':'0.00%';
  function row(values,i){const [budget,prev,now]=values,acc=prev+now,rest=budget-acc;
- const cell=(n,j)=>print||i<0?num(n):'<td><input aria-label="'+esc(cats[i])+' '+['계획금액','전월까지','금월'][j]+'" type="number" step="1" data-amount="'+i+','+j+'" value="'+n+'"></td>';
+ const attrs=one?'type="text" inputmode="numeric" class="wonInput"':'type="number" step="1"'
+ const cell=(n,j)=>print||i<0?num(n):'<td><input aria-label="'+esc(cats[i])+' '+['계획금액','전월까지','금월'][j]+'" '+attrs+' data-amount="'+i+','+j+'" value="'+(one?fmt(n):n)+'"></td>';
  return '<tr'+(i<0?' class="sum"':'')+'><td>'+(i<0?'합계':esc(cats[i]))+'</td>'+cell(budget,0)+(one?'':'<td>'+ratio(budget,sum[0])+'</td>')+cell(prev,1)+cell(now,2)+num(acc)+(one?'<td>'+ratio(acc,budget)+'</td>':num(rest)+'<td>'+ratio(rest,budget)+'</td><td>'+(i<0?'':print?esc(d.notes[i]):'<input aria-label="비고" data-note="'+i+'" value="'+esc(d.notes[i])+'">')+'</td>')+'</tr>'}
  const meta=one?(print?'<table class="rtable">'+Array.from({length:5},(_,i)=>'<tr>'+[2*i,2*i+1].filter(j=>j<9).map(j=>'<th>'+fields[j]+'</th><td>'+esc(d.meta[j])+'</td>').join('')+'</tr>').join('')+'</table>':'<div class="grid r-meta">'+fields.map((v,i)=>'<label>'+v+'<textarea data-meta="'+i+'">'+esc(d.meta[i])+'</textarea></label>').join('')+'</div>'):'';
  return (print?'':'<div class="actions"><button class="primary" id="copyAmounts">별지 3호 금액 반영</button><span class="r-note">이 별지의 금월 금액만 복사합니다. 이후 직접 수정할 수 있습니다.</span></div><hr>')+meta+'<div class="wrap"><table class="rtable '+(print?'':'r-wide')+'"><thead><tr>'+(one?['항목','계상된 안전관리비','전월까지','금월','누계','비율']:['사용 항목','계획금액','계획 비율','전회까지 누계','금회금액','소계','잔액','잔액 비율','비고']).map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(one?'':row(sum,-1))+a.map(row).join('')+(one?row(sum,-1):'')+'</tbody></table></div>'+(one&&print?'<footer><p>위와 같이 산업안전보건관리비 사용내역서를 작성하였습니다.</p>'+esc(book().date)+'<p>'+esc(d.meta[9])+'</p></footer>':'')
@@ -186,7 +187,38 @@ $('formBody').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new For
  }else a[editExtra]=v
  editExtra=null;save();paintReport()
  if(adding)$('extraForm').elements.n.focus()};
+$('formBody').addEventListener('focusin',e=>{
+ const t=e.target
+ if(t.matches('.wonInput'))t.value=t.value.replaceAll(',','')
+})
+$('formBody').addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&!e.isComposing&&e.target.matches('.wonInput'))e.target.blur()
+})
+$('formBody').addEventListener('focusout',e=>{
+ const t=e.target
+ if(!t.matches('.wonInput'))return
+ const [i,j]=t.dataset.amount.split(',').map(Number),d=initReport()
+ const raw=t.value.trim(),value=Number(raw.replaceAll(',',''))
+ if((raw&&!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw))||!Number.isSafeInteger(value)){
+  t.value=fmt(d.one[i][j])
+  alert('원 단위 정수를 입력하세요. 기존 금액을 유지합니다.')
+  return
+ }
+ t.value=fmt(value)
+ if(value===d.one[i][j])return
+ d.one[i][j]=value
+ save()
+ // Keep input nodes in place so Tab and mouse navigation work across cells.
+ const next=document.createElement('template')
+ next.innerHTML=amountsView(false)
+ const current=$('formBody').querySelectorAll('.rtable tbody td')
+ next.content.querySelectorAll('.rtable tbody td').forEach((cell,index)=>{
+  if(!cell.querySelector('input'))current[index].textContent=cell.textContent
+ })
+ refreshPrint()
+})
 $('formBody').onchange=e=>{const t=e.target,d=initReport();
+ if(t.matches('.wonInput'))return
  if(t.hasAttribute('data-cat'))book().rows[+t.dataset.cat].reportCat=Number(t.value);
  else if(t.hasAttribute('data-extra-cat'))d.extra[+t.dataset.extraCat].cat=Number(t.value);
  else if(t.hasAttribute('data-amount')){const [i,j]=t.dataset.amount.split(',').map(Number);if(!t.checkValidity()||!Number.isSafeInteger(Number(t.value))){alert('원 단위 정수를 입력하세요.');paintReport();return}d[tab===1?'one':'two'][i][j]=Number(t.value)}
@@ -385,7 +417,8 @@ main.ui #folderPanel{padding:8px 12px;border-color:#dae5ec;background:#f9fbfd;co
 .ui .rtable .sum td,.ui .sub td{background:#e4f5f1;color:#12594f}
 .ui .rtable .section td{background:#edf3f8;color:#27465f}
 .ui .ledger button{padding:4px 8px;font-size:12px}
-.ui .num,.ui input[type=number]{font-variant-numeric:tabular-nums;text-align:right}
+.ui .rtable .wonInput{min-width:138px}
+.ui .wonInput,.ui .num,.ui input[type=number]{font-variant-numeric:tabular-nums;text-align:right}
 .ui #form .grid{grid-template-columns:1.35fr 1.5fr 1fr .65fr 1fr 1fr}
 .ui #extraForm .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ui .grid label{min-width:0}
