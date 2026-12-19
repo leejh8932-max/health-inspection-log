@@ -21,10 +21,10 @@ function validReport(d){
 function valid(a){return a&&a.books&&Object.hasOwn(a.books,a.month)&&Object.entries(a.books).every(([m,b])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&b&&['site','company','signature','date'].every(k=>typeof b[k]==='string')&&validReport(b.report)&&Array.isArray(b.rows)&&b.rows.every(r=>r&&['v','n','s'].every(k=>typeof r[k]==='string')&&Number.isFinite(r.q)&&r.q>0&&Number.isSafeInteger(r.p)&&r.p>=0&&Number.isSafeInteger(r.t)&&r.t>=0&&Number.isSafeInteger(supply(r)+r.t)))}
 try{let raw=localStorage.getItem(key);if(raw){let x=JSON.parse(raw);if(!valid(x))throw Error();state=x}$('saved').textContent='이 브라우저에 저장'}catch{blocked=true;$('saved').textContent='자동 저장 불가 · 백업을 이용하세요'}
 const book=()=>state.books[state.month];
-function save(){try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(state));$('saved').textContent='자동 저장됨'}catch{$('saved').textContent='자동 저장 불가 · 백업을 이용하세요'}}
+function save(){try{if(blocked)throw Error();localStorage.setItem(key,JSON.stringify(state));window.folderSave?.('ledger');$('saved').textContent='자동 저장됨'}catch{$('saved').textContent='자동 저장 불가 · 백업을 이용하세요'}}
 const cells=a=>a.map(n=>'<td class="num">'+fmt(n)+'</td>').join('');
 function openAlbum(vendor=''){
- sessionStorage.setItem('photoTarget',JSON.stringify({month:state.month,vendor}));location.href='photos.html'
+ sessionStorage.setItem('photoTarget',JSON.stringify({month:state.month,vendor}));const go=()=>location.href='photos.html';if(window.afterFolderSave)window.afterFolderSave(go);else go()
 }
 function draw(){let b=book(),rows=b.rows,groups=new Map(),tot=total(rows);rows.forEach((r,i)=>{if(!groups.has(r.v))groups.set(r.v,[]);groups.get(r.v).push([r,i])});
 $('count').textContent=groups.size+'개 거래업체 · '+rows.length+'개 품목';$('stats').innerHTML=[['총 지출액',tot[2]],['공급가액',tot[0]],['세액',tot[1]]].map(([k,n])=>'<div><small>'+k+'</small><strong>'+fmt(n)+' 원</strong></div>').join('');
@@ -65,7 +65,7 @@ $('file').onchange=async e=>{
   const msg=html?'HTML에 내장된 초기 자료를 불러옵니다. 기존 브라우저에서 수정한 내용은 전체 장부 백업(JSON)을 사용하세요.':'장부 백업을 불러옵니다.'
   if(!confirm(msg+'\n'+(overlap.length?'같은 달의 장부가 교체됩니다. '+overlap.join(', '):'기존 장부에 추가됩니다.')+'\n계속할까요?'))return
   const next={month:x.month,books:{...state.books,...x.books}}
-  localStorage.setItem(key,JSON.stringify(next))
+  localStorage.setItem(key,JSON.stringify(next));window.folderSave?.('ledger')
   state=next;blocked=false;load();$('saved').textContent='장부 불러오기 완료'
  }catch{alert('원본 장부 HTML 또는 백업 JSON과 브라우저 저장 공간을 확인하세요.')}
  finally{e.target.value=''}
@@ -280,4 +280,4 @@ if(location.hash==='#summary'){tab=1;nav.querySelector('[data-main="1"]').click(
 nav.addEventListener('click',()=>history.replaceState(null,'',document.body.classList.contains('reports')?'#summary':'#expense'))
 
 </script>
-</html>
+<script src="folder.js?v=1"></script></html>

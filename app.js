@@ -11,7 +11,7 @@ function save(explicit=false){
  persist(explicit)
 }
 function persist(explicit){
- let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all')
+ let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all');tx.addEventListener('complete',()=>window.folderSave?.('health'))
  statusText.textContent='저장 중'
  tx.oncomplete=()=>statusText.textContent=explicit?'✓ 저장 완료':'✓ 자동 저장됨'
  tx.onabort=()=>alert('저장 실패. 데이터를 백업하고 저장 공간을 확인하세요.')
@@ -197,7 +197,7 @@ async function copyAll(){let s=v.r.map(x=>x.replace(/\n/g,' ')).join('\n')+'\n';
 function settings(){show('현장 설정','<small>첫 일지 직전 기준입니다. 모든 일지를 다시 계산합니다. 근로자가 0명이어도 일지 날짜마다 작업일을 하루씩 더하며 재해가 발생한 날 무재해 시간은 0으로 초기화됩니다.</small><p>'+['공사명','기초 누계 인원','기초 작업 일수','기초 무재해 시간','기초 재해 건수','1인당 하루 근로시간'].map((s,i)=>s+'<input '+(i?'type=number min=0':'')+' value="'+esc(state.base[i])+'">').join('')+'</p>',()=>{state.base=Array.from(modal.querySelectorAll('input'),(x,i)=>i?Math.max(0,+x.value):x.value);save();openDay(key)})}
 function backup(){let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(state)]));link.download='보건점검일지-'+key+'.json';link.click()}
 restore.onchange=async()=>{try{let x=JSON.parse(await restore.files[0].text());if(x.base.length!==6||(!Object.keys(x.logs).length&&!presets(x).some(a=>a.length)&&!x.pairs?.length)||Object.entries(x.logs).some(([k,l])=>!/^\d{4}-\d\d-\d\d$/.test(k)||l.r.length!==23||l.p.length!==4))throw Error();if(confirm('현재 기록 전체를 백업으로 교체할까요?')){state=x;openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));persist(false)}}catch{alert('백업 파일을 확인하세요.')}restore.value=''}
-function removeDay(){if(!state.logs[key])return openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));if(!confirm(key+' 기록을 삭제할까요?'))return;delete state.logs[key];let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all');openDay(days()[0]||key)}
+function removeDay(){if(!state.logs[key])return openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));if(!confirm(key+' 기록을 삭제할까요?'))return;delete state.logs[key];let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all');tx.addEventListener('complete',()=>window.folderSave?.('health'));openDay(days()[0]||key)}
 function build(){
  let [n,total,d,h,acc]=stats(),html='<header><b>A4 인쇄 · 실제 크기 100%</b><div class=row><label><input type=checkbox checked onchange="document.querySelectorAll(\'.page\')[1].hidden=!this.checked">사진대지 포함</label><button onclick="closePaper()">닫기</button><button class=green onclick="window.print()">인쇄 / PDF 저장</button></div></header>'
  function box(x,y,w,height,s,size=10,align='flex-start',img=false,style=""){

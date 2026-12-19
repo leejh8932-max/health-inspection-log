@@ -30,7 +30,7 @@ function save(){
  signal('저장 중…')
  const tx=db.transaction('albums','readwrite')
  tx.objectStore('albums').put(data,[data.month,data.vendor])
- tx.oncomplete=()=>{if(data===album)signal('✓ 자동 저장됨')}
+ tx.oncomplete=()=>{window.folderSave?.('photo',[data.month,data.vendor]);if(data===album)signal('✓ 자동 저장됨')}
  tx.onabort=()=>{signal('저장 실패 · 백업 필요');alert('사진대지를 저장하지 못했습니다. 백업 후 저장 공간을 확인하세요.')}
 }
 async function selectMonth(name=''){
@@ -249,7 +249,7 @@ $('json').onchange=async e=>{
   if(!confirm(data.month+' '+data.vendor+' 사진대지를 복원할까요? 같은 달의 해당 업체 사진대지는 교체됩니다.'))return
   const tx=db.transaction('albums','readwrite')
   tx.objectStore('albums').put(data,[data.month,data.vendor])
-  tx.oncomplete=()=>{$('month').value=data.month;selectMonth(data.vendor)}
+  tx.oncomplete=()=>{window.folderSave?.('photo',[data.month,data.vendor]);$('month').value=data.month;selectMonth(data.vendor)}
   tx.onabort=()=>alert('복원 실패. 저장 공간을 확인하세요.')
  }catch{alert('사진대지 백업 파일을 확인하세요.')}
  e.target.value=''
