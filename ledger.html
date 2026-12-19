@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#1c332b;background:#f3f5f1;font:14px/1.55 "Malgun Gothic",sans-serif}header{background:#173e33;color:white;padding:16px max(5vw,20px);display:flex;align-items:center;justify-content:space-between}header b{font-size:19px}.logo{display:inline-grid;place-items:center;width:30px;height:30px;background:#d5eea6;color:#244631;margin-right:10px;border-radius:6px}main{max-width:1350px;margin:auto;padding:35px 4vw 60px}.bar,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.actions{justify-content:flex-start}h1{font-size:clamp(24px,3vw,37px);margin:4px 0 18px;letter-spacing:-1.7px}h2{font-size:19px;margin:0 0 16px}button,input,select{font:inherit}button{cursor:pointer;background:#fff;border:1px solid #ccd4cc;border-radius:7px;padding:8px 14px;color:#233c30}button:hover{border-color:#456b54}.primary{background:#21563f;color:white;border-color:#21563f}input,select{width:100%;padding:8px 10px;border:1px solid #b8c6ba;border-radius:5px;background:white;color:#193728}label{display:grid;gap:5px;font-weight:600;font-size:13px}input:focus,select:focus{outline:2px solid #608d6a}.card,details{background:white;border:1px solid #d1dacf;border-radius:12px;padding:20px 23px;margin-top:15px}summary{font-weight:700;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}.meta{margin-top:16px}.stats{display:flex;flex-wrap:wrap;background:#214638;color:white;border-radius:12px;margin:12px 0 20px;padding:23px 26px;gap:20px 7%}.stats small{color:#d3e1d6}.stats strong{display:block;font-size:23px}.stats div:first-child strong{color:#def4ad}.wrap{overflow:auto}.ledger{width:100%;min-width:860px;border-collapse:collapse}th,td{padding:9px;border-bottom:1px solid #dde5dc;text-align:left}th{background:#f2f5ee;color:#43584a;font-size:12px}.num{text-align:right;font-variant-numeric:tabular-nums}.ledger td button{font-size:12px;padding:3px 7px;margin:2px}.sub td{background:#f4f7f0;font-weight:bold}.foot{margin-top:14px;color:#4d6556}.month{width:auto}.line{align-items:end;margin-top:15px}.line output{font-weight:bold}.empty{text-align:center;color:#55685a;padding:30px}.paper{display:none}.preview .ui{display:none}.preview .paper{display:block;background:#fff;max-width:210mm;margin:20px auto;padding:10mm;box-shadow:0 2px 14px #0002}.preview #backbar{display:flex}#backbar{display:none;justify-content:center;padding:12px;gap:12px}.paper{color:#111;font:10pt/1.25 "Malgun Gothic",sans-serif}.paper h1{text-align:center;font-size:17pt;margin:6mm 0}.paper p{margin:2mm 0}.paper table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:8.5pt}.paper th,.paper td{color:#111;border:1px solid #444;padding:1mm .7mm;overflow-wrap:anywhere;white-space:pre-line}.paper th{text-align:center;background:white}.paper thead th{background:#ccffcc}.paper .sub td{background:#ffff99}.paper .sub td:first-child{text-align:center}.paper .print-head{display:grid;grid-template-columns:56% 43%;justify-content:space-between;align-items:center;margin:3mm 0;break-inside:avoid}.paper .print-head h1{text-align:left;font-size:14pt;line-height:1.4}.paper .approval{width:100%;height:auto;display:block}.paper .sign{text-align:center;margin-top:8mm;break-inside:avoid}.paper .sign p{margin:5mm 0}.paper tr{break-inside:avoid}.paper thead{display:table-header-group}@media(max-width:650px){main{padding:18px 12px}.card,details{padding:15px}.stats{gap:15px}.stats strong{font-size:18px}}@page{size:A4 portrait;margin:13mm 6mm}@media print{body{background:white}.ui,#backbar,.preview #backbar{display:none!important}.paper,.preview .paper{display:block;margin:0;padding:0;box-shadow:none;max-width:none}.paper{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
-<header class="ui"><a href="./" style="color:white;text-decoration:none">← 안전보건관리업무</a><b><span class="logo">▤</span>현장 장부</b><span id="saved" role="status"></span></header>
+<header class="ui"><a href="./" style="color:white;text-decoration:none">← 안전보건관리업무</a><b><span class="logo">▤</span>산업안전보건관리비</b><span id="saved" role="status"></span></header>
 <main class="ui"><div class="bar" id="importHint" style="margin-bottom:16px;flex-wrap:wrap;gap:10px"><small>이전 장부를 옮길 때는 수정 내역이 포함된 전체 장부 백업(JSON) 또는 초기 자료가 담긴 원본 HTML을 선택하세요.</small><button onclick="document.getElementById('file').click()">기존 장부 불러오기</button></div><div class="bar"><div><label>작성 월 <input id="month" class="month" type="month" required></label></div><div class="actions" id="expButtons"><button onclick="openAlbum()">업체별 사진대지</button><button id="preview">인쇄 미리보기</button><button id="print" class="primary">사용내역서 인쇄</button></div></div><div id="expense"><h1>산업안전보건관리비 사용내역서</h1><section class="stats" id="stats"></section>
 <details><summary>현장 및 인쇄 정보</summary><div class="grid meta"><label>현장명<input id="site"></label><label>법인명<input id="company"></label><label>작성일<input type="date" id="date"></label><label>하단 서명 문구<input id="signature"></label></div></details>
 <section class="card"><h2 id="formtitle">품목 추가</h2><form id="form"><div class="grid"><label>거래업체명<input name="v" list="vendors" required></label><label>자재명 · 품명<input name="n" list="names" required></label><label>규격<input name="s"></label><label>수량<input name="q" type="number" step="0.001" min="0.001" required value="1"></label><label>단가 (원)<input name="p" type="number" step="1" min="0" required></label><label>세액 계산<select name="mode"><option value="auto">10% 자동</option><option value="zero">0원</option><option value="manual">직접 입력</option></select></label><label id="taxlabel" hidden>세액 (원)<input name="tax" type="number" min="0" step="1"></label></div><div class="bar line"><output id="calc"></output><div class="actions"><button type="button" id="cancel" hidden>수정 취소</button><button class="primary" id="submit">품목 추가</button></div></div></form><datalist id="vendors"></datalist><datalist id="names"></datalist></section>
@@ -130,10 +130,25 @@ function amountsView(print){
  const meta=one?(print?'<table class="rtable">'+Array.from({length:5},(_,i)=>'<tr>'+[2*i,2*i+1].filter(j=>j<9).map(j=>'<th>'+fields[j]+'</th><td>'+esc(d.meta[j])+'</td>').join('')+'</tr>').join('')+'</table>':'<div class="grid r-meta">'+fields.map((v,i)=>'<label>'+v+'<textarea data-meta="'+i+'">'+esc(d.meta[i])+'</textarea></label>').join('')+'</div>'):'';
  return (print?'':'<div class="actions"><button class="primary" id="copyAmounts">별지 3호 금액 반영</button><span class="r-note">이 별지의 금월 금액만 복사합니다. 이후 직접 수정할 수 있습니다.</span></div><hr>')+meta+'<div class="wrap"><table class="rtable '+(print?'':'r-wide')+'"><thead><tr>'+(one?['항목','계상된 안전관리비','전월까지','금월','누계','비율']:['사용 항목','계획금액','계획 비율','전회까지 누계','금회금액','소계','잔액','잔액 비율','비고']).map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(one?'':row(sum,-1))+a.map(row).join('')+(one?row(sum,-1):'')+'</tbody></table></div>'+(one&&print?'<footer><p>위와 같이 산업안전보건관리비 사용내역서를 작성하였습니다.</p>'+esc(book().date)+'<p>'+esc(d.meta[9])+'</p></footer>':'')
 }
+const expandedMonths=new Set()
 function paintReport(){
  if(!document.body.classList.contains('reports'))return;
  $('formsNav').innerHTML=[1,2,3].map((n)=>'<button data-sheet="'+n+'" class="'+(tab===n?'activeTab':'')+'">별지 '+n+'호 · '+['사용총괄표','총괄현황','항목별 사용내역'][n-1]+'</button>').join('');
  $('formBody').innerHTML=tab===3?report3(false):amountsView(false);
+ const meta=$('formBody').querySelector('.r-meta')
+ if(meta){
+  const fold=document.createElement('details'),month=state.month
+  fold.className='siteFold'
+  fold.innerHTML='<summary>현장정보<span></span></summary>'
+  const name=meta.querySelector('[data-meta="1"]')
+  const updateName=()=>fold.querySelector('span').textContent=name.value.trim()||'공사명 입력'
+  name.addEventListener('input',updateName)
+  updateName()
+  fold.open=expandedMonths.has(month)
+  fold.ontoggle=()=>fold.open?expandedMonths.add(month):expandedMonths.delete(month)
+  meta.before(fold)
+  fold.append(meta)
+ }
  refreshPrint()
 }
 function refreshPrint(){syncOriginal()}
@@ -285,5 +300,111 @@ nav.addEventListener('click',()=>{pageRule.textContent=document.body.classList.c
 if(location.hash==='#summary'){tab=1;nav.querySelector('[data-main="1"]').click()}
 nav.addEventListener('click',()=>history.replaceState(null,'',document.body.classList.contains('reports')?'#summary':'#expense'))
 
+</script>
+<style media="screen">
+body{background:#f3f6f9}
+.ui{color:#192f46;letter-spacing:-.25px;font-variant-numeric:tabular-nums}
+header.ui{background:#13283d;color:white;padding:15px max(4vw,calc((100vw - 1250px)/2));gap:18px;flex-wrap:wrap}
+header.ui a{font-size:13px;opacity:.84}
+header.ui b{font-size:18px}
+.ui .logo{background:#204756;color:#67e5ce}
+#saved{margin-left:auto;color:#afcec9;font-size:12px}
+main.ui{padding:22px 4vw 48px}
+.ui button,.ui input,.ui select,.ui .r-meta textarea{background:white;color:#203a52;border:1px solid #ccdae4;border-radius:7px;min-width:0}
+.ui button{font-size:13px;font-weight:600;white-space:nowrap;padding:9px 14px}
+.ui button:hover{border-color:#15887e;color:#006b60;background:#effaf8}
+.ui button.primary,.ui #printForm{background:#007e70;color:white;border-color:#007e70}
+.ui button.primary:hover,.ui #printForm:hover{background:#006659}
+.ui :is(input,textarea,select):focus{outline:2px solid #21a395;outline-offset:0}
+.ui label{color:#436078}
+.ui input,.ui select{font-weight:400}
+.ui .card,.ui details{border-color:#dce5ed;box-shadow:0 2px 5px #13283d04}
+.ui details{padding:14px 19px}
+.ui summary{color:#304d66;font-size:14px}
+header.ui .dataMenu{position:relative;background:none;padding:0;margin:0;border:0}
+.dataMenu summary{color:#fff;border:1px solid #587084;padding:7px 13px;border-radius:7px;font-size:13px}
+.dataMenu .foot{position:absolute;right:0;z-index:8;top:100%;margin-top:7px;width:min(320px,88vw);background:white;padding:16px;border:1px solid #dae4ed;box-shadow:0 10px 35px #12293926;border-radius:10px;color:#4e6376;font-size:13px}
+.dataMenu .actions{width:100%}
+.dataMenu button{flex:1}
+#ledgerTools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#ledgerTools label{display:flex;align-items:center;gap:10px}
+#ledgerTools #topnav{background:#e1e9ef;border-radius:10px;padding:4px;margin:0;gap:3px}
+#topnav button{background:none;border:none;padding:9px 24px;font-size:15px;color:#4f6479}
+#topnav .activeTab{background:#193850;color:white;box-shadow:0 2px 4px #15334a22}
+main.ui #folderPanel{padding:8px 12px;border-color:#dae5ec;background:#f9fbfd;color:#38556b;margin:15px 0 20px}
+#folderPanel details{padding:0;border:none;background:none;box-shadow:none}
+#folderPanel summary{font-size:12px;font-weight:400;color:#597186}
+.ui h1{font-size:23px;letter-spacing:-.8px;margin:0 0 15px}
+.ui h2{font-size:17px}
+#ledgerTools{margin-bottom:22px}
+#ledgerTools+.bar h1{margin:0}
+.reports #ledgerTools+.bar{display:none}
+.ui .sheetbar{justify-content:flex-end}
+#formsNav{margin-right:auto}
+.dataMenu #importHint:not([hidden])+span{display:none}
+
+#expButtons{margin-left:auto}
+#formsNav{gap:4px}
+#formsNav button{border:none;background:none;color:#50687f;border-radius:0;border-bottom:3px solid transparent;padding:10px 12px;font-size:14px}
+#formsNav .activeTab{border-color:#008574;color:#006e61}
+.ui .sheetbar{border-bottom:1px solid #cedce6;padding-bottom:4px}
+.ui .stats{background:#193850;padding:19px 24px;gap:18px}
+.ui .stats div{flex:1;min-width:145px}
+.ui .stats small{color:#c1d3e4;font-size:13px}
+.ui .stats div:first-child strong{color:#70e2cd}
+.ui .stats strong{font-size:22px}
+.ui hr{border:none;border-top:1px solid #e1e9ef;margin:17px 0}
+.ui .r-note,.ui #count,.ui .empty{color:#61778d}
+.ui .siteFold{margin:0 0 16px;background:#f7fafc;box-shadow:none}
+.siteFold summary span{font-weight:400;color:#516a81;padding-left:14px;overflow-wrap:anywhere}
+.siteFold .r-meta{margin:16px 0 0}
+.ui .wrap{border:1px solid #dce5ec;border-radius:9px}
+.ui .rtable th,.ui .rtable td,.ui .ledger td{border-color:#e1e8ef;padding:9px}
+.ui .rtable th,.ui .ledger th{color:#3d586f;background:#eff4f8;padding:12px 9px;white-space:nowrap}
+.ui .rtable input,.ui .rtable select{min-width:90px;padding:7px}
+.ui .rtable td:first-child{min-width:155px;word-break:keep-all}
+.ui .rtable .sum td,.ui .sub td{background:#e4f5f1;color:#12594f}
+.ui .rtable .section td{background:#edf3f8;color:#27465f}
+.ui .ledger button{padding:4px 8px;font-size:12px}
+.ui .num,.ui input[type=number]{font-variant-numeric:tabular-nums;text-align:right}
+.ui #form .grid{grid-template-columns:1.35fr 1.5fr 1fr .65fr 1fr 1fr}
+.ui #extraForm .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ui .grid label{min-width:0}
+@media(max-width:980px){
+ .ui #form .grid,.ui #extraForm .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ header.ui{gap:10px}
+ header.ui b{order:-1;width:100%}
+ .dataMenu summary{font-size:12px}
+ #formsNav{flex-wrap:nowrap;overflow:auto;width:100%}
+ .ui .card{padding:14px}
+ .ui .stats{padding:15px}
+}
+@media(max-width:540px){
+ main.ui{padding:14px 12px}
+ #saved{order:2;width:100%}
+ header.ui .dataMenu{margin-left:auto}
+ .ui #form .grid,.ui #extraForm .grid{grid-template-columns:1fr}
+ .ui .stats div{min-width:115px}
+ .ui .stats strong{font-size:17px}
+ .ui button{padding:8px 10px}
+}
+</style>
+<script>
+// Keep the original controls and their event handlers when grouping them.
+const toolsBar=document.createElement('div')
+toolsBar.id='ledgerTools'
+nav.before(toolsBar)
+toolsBar.append(nav,$('month').closest('div'))
+$('expButtons').before($('expense').querySelector('h1'))
+const dataMenu=document.createElement('details')
+dataMenu.className='dataMenu'
+dataMenu.innerHTML='<summary>데이터 관리</summary>'
+const foot=document.querySelector('.foot')
+dataMenu.append(foot)
+document.querySelector('header.ui').append(dataMenu)
+foot.prepend($('importHint'))
+$('importHint').style.marginBottom='0'
+document.addEventListener('click',e=>{if(!dataMenu.contains(e.target)||e.target.closest('button'))dataMenu.open=false})
+dataMenu.addEventListener('keydown',e=>{if(e.key==='Escape')dataMenu.open=false})
 </script>
 <script src="folder.js?v=1"></script></html>
