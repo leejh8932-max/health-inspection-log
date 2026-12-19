@@ -20,7 +20,7 @@
  box.innerHTML=`<div class="diskrow"><strong>폴더 저장</strong><output role="status">확인 중…</output><button id="diskAuth" hidden>다시 연결</button><button id="diskCopy" hidden>지금 저장</button><button id="diskPick">폴더 선택</button><button id="diskOff" hidden>연결 해제</button></div>
  <details><summary>처음 설정하거나 자료를 복구할 때</summary>
  <p>업무 담당자만 읽고 쓸 수 있는 폴더를 선택하세요. 선택한 위치의 ‘안전보건관리업무_자료’에 일지, 장부, 업체별 사진대지가 암호화되지 않은 JSON으로 저장됩니다. 기존 브라우저 저장도 유지됩니다.</p>
- <p>사이트 데이터가 지워졌다면 새 내용을 작성하기 전에 같은 폴더를 선택하세요. 브라우저에 자료가 없으면 복구할 수 있습니다. 이미 자료가 있으면 각 업무의 백업 불러오기를 이용하세요. 한 번에 한 탭에서 작업하고, 폴더 저장 완료를 확인한 후 종료하세요.</p></details>`
+ <p>사이트 데이터가 지워졌다면 새 내용을 작성하기 전에 같은 폴더를 선택하세요. 브라우저에 자료가 없으면 복구할 수 있습니다. 이미 자료가 있으면 홈 화면의 백업 일괄 불러오기를 이용하세요. 한 번에 한 탭에서 작업하고, 폴더 저장 완료를 확인한 후 종료하세요.</p></details>`
  const el=id=>box.querySelector('#disk'+id),out=box.querySelector('output')
  const display=(msg,error=false)=>{out.textContent=msg;out.style.color=error?'#ae351b':'#276456'}
  const mount=document.querySelector('main')
@@ -144,7 +144,7 @@
   window.afterFolderSave(()=>location.assign(link.href))
  })
  window.addEventListener('beforeunload',e=>{
-  if(!el('Off').hidden&&(busy||queue.size||failed)){e.preventDefault();e.returnValue=''}
+  if(busy||(!el('Off').hidden&&(queue.size||failed))){e.preventDefault();e.returnValue=''}
  })
  async function readJSON(dir,name){
   return JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text())
@@ -158,7 +158,7 @@
   if(l&&(!l.books||!l.books[l.month]||Object.values(l.books).some(b=>!Array.isArray(b.rows))))throw Error()
   const oldH=await diary('get','all'),oldL=localStorage.getItem(ledgerKey)
   if((oldH&&h&&JSON.stringify(oldH)!==JSON.stringify(h))||(oldL&&l&&JSON.stringify(JSON.parse(oldL))!==JSON.stringify(l))){
-   alert('브라우저와 폴더의 자료가 달라 연결을 중단했습니다. 각 자료를 백업한 후 필요한 파일을 개별 복원하거나 새 폴더를 선택하세요.');return false
+   alert('브라우저와 폴더의 자료가 달라 연결을 중단했습니다. 홈 화면에서 필요한 파일을 일괄 복원하거나 새 폴더를 선택하세요.');return false
   }
   const missing=[]
   for(const file of photos){
@@ -212,5 +212,113 @@
    await conf('delete','active');failed=false;await ready()
   }
  }
+ if(home){
+  const panel=document.createElement('div')
+  panel.innerHTML=`<div class="diskrow" style="border-top:1px solid #dce8e6;margin-top:12px;padding-top:12px">
+   <button id="diskImport">백업 일괄 불러오기</button>
+   <input hidden type="file" multiple accept=".json" id="diskFiles">
+   <output role="status">일지·관리비장부·업체별 사진대지 JSON 파일을 Ctrl 또는 Shift로 여러 개 선택하세요.</output>
+  </div>`
+  box.querySelector('details').before(panel)
+  const status=panel.querySelector('output')
+  const files=el('Files')
+  el('Import').onclick=()=>files.click()
+  files.onchange=async()=>{
+   const selected=Array.from(files.files)
+   files.value=''
+   if(!selected.length)return
+   if(busy||queue.size)return alert('폴더 저장이 끝난 후 다시 시도하세요.')
+   busy=true
+   box.querySelectorAll('button').forEach(b=>b.disabled=true)
+   try{
+    await navigator.locks.request('safety-folder-write',async()=>{
+     const linked=await conf('get','active')
+     const photos=new Map(),books={}
+     let h,month
+     for(const file of selected){
+      status.textContent=file.name+' 확인 중…'
+      let data
+      try{data=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}catch{}
+      if(data?.format==='safety-folder-1')continue
+      if(validDiary(data)){
+       if(h)throw Error('일지 백업은 최신 파일 한 개만 선택하세요.')
+       h=data
+      }else if(valid(data)){
+       for(const [m,book] of Object.entries(data.books)){
+        if(books[m])throw Error(m+' 장부가 중복됩니다. 한 버전만 선택하세요.')
+        books[m]=book
+       }
+       month=data.month
+      }else if(validPhoto(data)){
+       const k=JSON.stringify([data.month,data.vendor])
+       if(photos.has(k))throw Error(data.month+' '+data.vendor+' 사진대지가 중복됩니다.')
+       photos.set(k,data)
+      }else throw Error(file.name+' 파일의 형식을 확인하세요.')
+     }
+     if(!h&&!month&&!photos.size)throw Error('복원할 업무 파일이 없습니다.')
+     const oldH=h&&await diary('get','all')
+     const raw=month&&localStorage.getItem(ledgerKey)
+     const oldBooks=raw?JSON.parse(raw).books:{}
+     const keys=new Set(photos.size?(await albums('getAllKeys')).map(k=>JSON.stringify(k)):[])
+     const lines=['다른 업무 탭을 닫고 본인의 백업인지 확인하세요.']
+     if(h)lines.push('보건점검일지 '+Object.keys(h.logs).length+'일 · '+(oldH?'기존 일지와 설정 전체 교체':'설정 포함'))
+     if(month)lines.push('관리비장부 '+Object.keys(books).length+'개월 · 같은 달 '+Object.keys(books).filter(m=>oldBooks[m]).length+'개월 교체')
+     if(photos.size)lines.push('업체별 사진대지 '+photos.size+'건 · 같은 월·업체 '+[...photos.keys()].filter(k=>keys.has(k)).length+'건 교체')
+     const summary=lines.slice(1).map(x=>x.split(" · ")[0]).join(" / ")
+     if(linked)lines.push('연결된 폴더에도 변경 사항이 저장됩니다.')
+     if(!confirm(lines.join('\n')+'\n\n불러올까요?')){status.textContent='불러오기를 취소했습니다.';return}
+     status.textContent='자료를 저장하고 있습니다. 창을 닫지 마세요.'
+     let wroteDiary=false,wroteBooks=false
+     try{
+      if(month){
+       localStorage.setItem(ledgerKey,JSON.stringify({month,books:{...oldBooks,...books}}))
+       wroteBooks=true
+      }
+      if(h){await diary('put',h,'all');wroteDiary=true}
+      if(photos.size)await writePhotos(await photoDB,photos)
+     }catch{
+      if(wroteBooks)raw?localStorage.setItem(ledgerKey,raw):localStorage.removeItem(ledgerKey)
+      if(wroteDiary)await (oldH?diary('put',oldH,'all'):diary('delete','all'))
+      throw Error('저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.')
+     }
+     status.textContent='✓ 브라우저에 복원 완료 · '+summary
+     if(linked){
+      if(h)schedule('health')
+      if(month)schedule('ledger')
+      for(const a of photos.values())schedule('photo',[a.month,a.vendor])
+     }
+    })
+   }catch(e){status.textContent='불러오기 중단 · '+e.message}
+   finally{
+    busy=false
+    box.querySelectorAll('button').forEach(b=>b.disabled=false)
+    if(queue.size)await flush()
+   }
+  }
+ }
+ function writePhotos(db,photos){
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('albums','readwrite')
+   tx.oncomplete=()=>resolve()
+   tx.onabort=()=>reject(tx.error)
+   try{for(const a of photos.values())tx.objectStore('albums').put(a,[a.month,a.vendor])}
+   catch{tx.abort()}
+  })
+ }
+ function validDiary(d){
+  return Array.isArray(d?.base)&&d.base.length===6&&d.logs&&typeof d.logs==='object'&&!Array.isArray(d.logs)&&
+   Object.entries(d.logs).every(([k,v])=>/^\d{4}-\d\d-\d\d$/.test(k)&&Array.isArray(v?.r)&&v.r.length===23&&Array.isArray(v.p)&&v.p.length===4&&v.p.every(Array.isArray))
+ }
+ function validPhoto(a){
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(a?.month)&&typeof a.vendor==='string'&&a.vendor&&typeof a.date==='string'&&
+   Array.isArray(a.items)&&a.items.length&&a.items.every(x=>['site','kind','place','purchase','caption','corner'].every(k=>typeof x?.[k]==='string')&&
+   ['tl','tr','bl','br','none'].includes(x.corner)&&[x.x,x.y,x.zoom].every(Number.isFinite)&&(!x.src||(/^data:image\/jpeg;base64,/.test(x.src)&&Number.isFinite(x.ratio))))
+ }
+ const supply=r=>Math.round(r.q*r.p)
+function validReport(d){
+ if(d===undefined)return true;
+ return d&&['one','two'].every(k=>Array.isArray(d[k])&&d[k].length===9&&d[k].every(r=>Array.isArray(r)&&r.length===3&&r.every(Number.isSafeInteger)))&&[['meta',10],['notes',9]].every(([k,n])=>Array.isArray(d[k])&&d[k].length===n&&d[k].every(v=>typeof v==='string'))&&Array.isArray(d.extra)&&d.extra.every(r=>r&&['kind','date','n','u','v'].every(k=>typeof r[k]==='string')&&Number.isInteger(r.cat)&&r.cat>=0&&r.cat<=9&&Number.isFinite(r.q)&&r.q>0&&Number.isSafeInteger(r.p)&&r.p>=0&&Number.isSafeInteger(supply(r)));
+}
+function valid(a){return a&&a.books&&Object.hasOwn(a.books,a.month)&&Object.entries(a.books).every(([m,b])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&b&&['site','company','signature','date'].every(k=>typeof b[k]==='string')&&validReport(b.report)&&Array.isArray(b.rows)&&b.rows.every(r=>r&&['v','n','s'].every(k=>typeof r[k]==='string')&&Number.isFinite(r.q)&&r.q>0&&Number.isSafeInteger(r.p)&&r.p>=0&&Number.isSafeInteger(r.t)&&r.t>=0&&Number.isSafeInteger(supply(r)+r.t)))}
  ready().catch(()=>display('폴더 설정을 확인할 수 없습니다.',true))
 })()
