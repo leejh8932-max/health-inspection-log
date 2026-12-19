@@ -37,10 +37,18 @@
 .holiday tbody{position:relative}
 .holiday textarea{visibility:hidden}
 #content .bar button:disabled{opacity:.45;cursor:default}
+aside #printDays{justify-content:center;border:1px solid #497084;color:#c5f6eb}
+#batch{width:min(510px,96vw)}
+#batch .row{flex-wrap:wrap;margin:12px 0}
+#batch input[type=checkbox]{width:17px;height:17px;accent-color:#008976;margin:0 7px 0 0;vertical-align:middle}
+#batch .choices{max-height:35vh;overflow:auto;border:1px solid #d7e1e8;border-radius:8px;margin-bottom:15px}
+#batch .choices label{display:block;cursor:pointer;padding:12px}
+#batch .choices label:has(:checked){background:#e4f6f1;color:#006453}
+#batch button:disabled{opacity:.45;cursor:default}
 </style>
-<aside><a href="./" style="color:#93e4d4;text-decoration:none;margin:0 6px 13px;display:inline-block">← 안전보건관리업무</a><strong><i data-i="shield"></i>보건점검일지</strong><button class=green onclick="newDay()">＋　새 일지 작성</button><small>일지 기록</small><div id=list></div><button onclick="backup()"><i data-i="down"></i>데이터 백업</button><button onclick="restore.click()"><i data-i="up"></i>백업 불러오기</button><input hidden id=restore type=file accept=".json"><button onclick="settings()"><i data-i="set"></i>현장 설정</button></aside>
+<aside><a href="./" style="color:#93e4d4;text-decoration:none;margin:0 6px 13px;display:inline-block">← 안전보건관리업무</a><strong><i data-i="shield"></i>보건점검일지</strong><button class=green onclick="newDay()">＋　새 일지 작성</button><button id="printDays" onclick="selectPrintDays()"><i data-i="print"></i>여러 날짜 인쇄</button><small>일지 기록</small><div id=list></div><button onclick="backup()"><i data-i="down"></i>데이터 백업</button><button onclick="restore.click()"><i data-i="up"></i>백업 불러오기</button><input hidden id=restore type=file accept=".json"><button onclick="settings()"><i data-i="set"></i>현장 설정</button></aside>
 <main><header><div><h1>보건점검일지</h1><small id=site></small></div><div class=row><small id=statusText></small><button onclick="preview()"><i data-i="print"></i>인쇄 미리보기</button><button class=green onclick="save(true)"><i data-i="save"></i>저장</button></div></header>
 <section><div class="row spread"><div class=row><input type=date id=date aria-label="작성일" onchange="openDay(this.value)"><b id=weekday></b></div><div class=fields><label>사무직<input id=a type=number min=0>명</label><label>기술자<input id=b type=number min=0>명</label><label>금일 재해<input id=c type=number min=0>건</label></div></div><div class=metrics id=metrics></div></section>
 <article><nav><button id=tab0 onclick="render(0)"><i data-i="clip"></i>점검 및 조치결과</button><button id=tab1 onclick="render(1)"><i data-i="pic"></i>사진대지</button></nav><div id=content></div></article>
 <div class="row spread bar"><small>이 브라우저에 자동 저장됩니다. 정기적으로 데이터를 백업하세요.</small><button onclick="removeDay()">일지 삭제</button></div></main>
-<dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=holiday2"></script><script src="folder.js?v=1"></script></html>
+<dialog id=batch aria-label="여러 날짜 인쇄"></dialog><dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=batch1"></script><script src="folder.js?v=1"></script></html>

@@ -27,13 +27,18 @@ function openDay(k){
  for(let el of [a,b,c]){el.value=v[el.id];el.oninput=()=>{let old=v.a+v.b;v[el.id]=Math.max(0,Math.floor(+el.value));if(old!==v.a+v.b){v.r=v.r.map(s=>s.replace('근로자 '+old+'명','근로자 '+(v.a+v.b)+'명'));if(!tab)render(0)}stats();save()};el.onchange=()=>el.value=v[el.id]}
  historyList();stats();render(0)
 }
-function stats(){
+function calculateTotals(logs){
+ const totals=new Map()
  let [,total,d,h,acc,hours]=state.base
- for(let [k,l] of Object.entries({...state.logs,[key]:v}).sort(([x],[y])=>x.localeCompare(y))){
- if(k>key)break
+ for(let [k,l] of Object.entries(logs).sort(([x],[y])=>x.localeCompare(y))){
  let n=l.a+l.b;total+=n;d++;acc+=l.c;h=l.c?0:h+n*hours
+ totals.set(k,[n,total,d,h,acc])
  }
- let vals=[v.a+v.b,total,d,h,acc]
+ return totals
+}
+function stats(){
+ const vals=calculateTotals({...state.logs,[key]:v}).get(key)
+ const acc=vals[4]
  metrics.innerHTML=vals.slice(0,4).map((x,i)=>'<div class=metric><small>'+icon(['people','people','cal','clock'][i])+['금일 인원','누계 인원','작업 일수','무재해 달성'][i]+'</small><br><b>'+num(x)+'</b>'+['명','명','일','시간'][i]+'</div>').join('')
  weekday.title='누계 재해 '+acc+'건';return vals
 }
@@ -43,14 +48,14 @@ function render(t){
  if(t){for(const row of v.p)if(row[6]===undefined)row[6]=isGood(row)?"good":"pair";renderPhotos();return}
  content.innerHTML='<div class="row spread bar"><div>작성 완료　<b id=count></b> / 23</div><div class=row><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><thead><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr></thead><tbody>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</tbody></table><div class=bar><div class="row spread"><label for="notes">기타 사항</label><div class="row"><button onclick="addNote(this.textContent)">보건관리자 공석</button><button onclick="addNote(this.textContent)">현장 휴무</button></div></div><br><textarea id="notes" rows="3" oninput="v.n=this.value;syncHoliday();save()">'+esc(v.n)+'</textarea></div>';progress();syncHoliday()
 }
-function hasResultDiagonal(){
+function hasResultDiagonal(v){
  return (v.n||'').split('\n').some(line=>['현장 휴무','보건관리자 공석'].includes(line.trim()))
 }
 function holidayLine(style){
  return `<svg aria-label="점검 및 조치결과 대각선" role="img" style="${style};stroke:black;stroke-width:1;stroke-linecap:butt"><line x1="0" y1="100%" x2="100%" y2="0"/></svg>`
 }
 function syncHoliday(){
- const table=content.querySelector('table'),closed=hasResultDiagonal()
+ const table=content.querySelector('table'),closed=hasResultDiagonal(v)
  if(table.classList.contains('holiday')===closed)return
  table.classList.toggle('holiday',closed)
  const bar=content.querySelector('.bar')
@@ -295,8 +300,53 @@ function settings(){show('현장 설정','<small>첫 일지 직전 기준입니�
 function backup(){let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(state)]));link.download='보건점검일지-'+key+'.json';link.click()}
 restore.onchange=async()=>{try{let x=JSON.parse(await restore.files[0].text());if(x.base.length!==6||(!Object.keys(x.logs).length&&!presets(x).some(a=>a.length)&&!x.pairs?.length)||Object.entries(x.logs).some(([k,l])=>!/^\d{4}-\d\d-\d\d$/.test(k)||l.r.length!==23||l.p.length!==4))throw Error();if(confirm('현재 기록 전체를 백업으로 교체할까요?')){state=x;openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));persist(false)}}catch{alert('백업 파일을 확인하세요.')}restore.value=''}
 function removeDay(){if(!state.logs[key])return openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}));if(!confirm(key+' 기록을 삭제할까요?'))return;delete state.logs[key];let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all');tx.addEventListener('complete',()=>window.folderSave?.('health'));openDay(days()[0]||key)}
-function build(){
- let [n,total,d,h,acc]=stats(),html='<header><b>A4 인쇄 · 실제 크기 100%</b><div class=row><label><input type=checkbox checked onchange="document.querySelectorAll(\'.page\')[1].hidden=!this.checked">사진대지 포함</label><button onclick="closePaper()">닫기</button><button class=green onclick="window.print()">인쇄 / PDF 저장</button></div></header>'
+function selectPrintDays(){
+ const dates=days()
+ if(!dates.length)return alert('먼저 일지를 저장해 주세요.')
+ const dlg=document.getElementById('batch')
+ dlg.innerHTML=`<h2>여러 날짜 인쇄</h2>
+ <p>저장된 일지를 선택하세요. 오래된 날짜부터 인쇄합니다.</p>
+ <div class="row"><label>시작일<input type="date" value="${dates.at(-1)}"></label>
+ <label>종료일<input type="date" value="${dates[0]}"></label>
+ <button id="useRange">기간 선택</button></div>
+ <div class="row spread"><label><input type="checkbox" id="allDays"> 전체 선택</label><b></b></div>
+ <div class="choices">${dates.map(k=>`<label><input type="checkbox" value="${k}"> ${k.replaceAll('-','.')} (${dayName(k)})</label>`).join('')}</div>
+ <label><input type="checkbox" id="withPhotos" checked> 사진대지 포함</label>
+ <div class="row spread"><button onclick="batch.close()">취소</button><button class="green" id="seeDays">인쇄 미리보기</button></div>`
+ const boxes=[...dlg.querySelectorAll('.choices input')]
+ const [start,end]=dlg.querySelectorAll('[type=date]')
+ const all=dlg.querySelector('#allDays'),see=dlg.querySelector('#seeDays')
+ const selected=()=>boxes.filter(b=>b.checked).map(b=>b.value).reverse()
+ function update(){
+  const n=selected().length
+  dlg.querySelector('b').textContent=n+'일 선택'
+  all.checked=n===dates.length
+  all.indeterminate=n>0&&!all.checked
+  see.disabled=!n
+ }
+ dlg.onchange=update
+ all.onchange=()=>boxes.forEach(b=>b.checked=all.checked)
+ dlg.querySelector('#useRange').onclick=()=>{
+  if(!start.value||!end.value||start.value>end.value)return alert('시작일과 종료일을 확인하세요.')
+  boxes.forEach(b=>b.checked=b.value>=start.value&&b.value<=end.value)
+  update()
+ }
+ see.onclick=()=>{
+  dlg.close()
+  preview(selected(),dlg.querySelector('#withPhotos').checked)
+ }
+ update()
+ dlg.showModal()
+}
+function build(dates=[key],photos=true){
+ const logs=dates.includes(key)?{...state.logs,[key]:v}:state.logs
+ const totals=calculateTotals(logs)
+ paper.innerHTML=`<header><b>A4 인쇄 · 실제 크기 100% · ${dates.length}일 / ${dates.length*(photos?2:1)}쪽</b><div class=row><label><input type=checkbox ${photos?'checked':''}>사진대지 포함</label><button onclick="closePaper()">닫기</button><button class=green onclick="window.print()">인쇄 / PDF 저장</button></div></header>`
+ paper.querySelector('input').onchange=e=>preview(dates,e.target.checked)
+ for(const k of dates)paper.insertAdjacentHTML('beforeend',dayPages(k,logs[k],totals.get(k),photos))
+}
+function dayPages(key,v,[n,total,d,h,acc],includePhotos){
+ let html=''
  function box(x,y,w,height,s,size=10,align='flex-start',img=false,style=""){
  let pos='left:'+x/5.9532+'%;top:'+y/8.4192+'%;width:'+w/5.9532+'%;height:'+height/8.4192+'%;'
  html+=img?'<img style="'+pos+style+'" src="'+esc(s)+'">':'<div style="'+pos+style+';font-size:'+size+'pt;justify-content:'+align+'">'+esc(s)+'</div>'}
@@ -319,9 +369,11 @@ function build(){
  ;[v.a,v.b,n].forEach((s,i)=>box(87,167+i*20.2,45,18,s+'명',10,'flex-end'))
  ;[[138,87,num(total)+' 명'],[230,87,d+'일'],[322,90,num(h)+' 시간']].forEach(([x,w,s])=>box(x,167,w,58,s,10,'flex-end'))
  box(418,187,77,37,v.c,10,'center');box(499,187,60,37,acc,10,'center')
- if(hasResultDiagonal())html+=holidayLine(`left:${1059.5/1786*100}%;top:${746/2526*100}%;width:${621/1786*100}%;height:${1575/2526*100}%`)
+ if(hasResultDiagonal(v))html+=holidayLine(`left:${1059.5/1786*100}%;top:${746/2526*100}%;width:${621/1786*100}%;height:${1575/2526*100}%`)
  else v.r.forEach((s,i)=>box(355,Y[i]+1,202,Y[i+1]-Y[i]-2,s,7))
- box(139,776,418,39,v.n,9);html+='</div>';page(1)
+ box(139,776,418,39,v.n,9);html+='</div>'
+ if(!includePhotos)return html
+ page(1)
  v.p.forEach((r,i)=>{let y=126+i*140.2
  const good=isGood(r)
  // Keep the second satisfactory image separate from the after photo.
@@ -333,11 +385,11 @@ function build(){
  box(359,y+46,166,good?86:43,(good?'▷양호사항':'▷조치 前')+'\n - '+r[4],9)
  if(!good)box(359,y+90,166,43,'▷조치 後\n - '+r[5],9)
  })
- paper.innerHTML=html+'</div>'
+ return html+'</div>'
 }
 function fit(){for(let e of paper.querySelectorAll('.page div')){let size=parseFloat(e.style.fontSize);while(size>2&&(e.scrollHeight>e.clientHeight||e.scrollWidth>e.clientWidth))e.style.fontSize=(size-=.25)+'pt'}}
-function preview(){build();paper.className='preview';paper.scrollTop=0;fit()}
-function closePaper(){paper.className=''}
+function preview(dates,photos){build(dates,photos);paper.className='preview';paper.scrollTop=0;fit()}
+function closePaper(){paper.className='';paper.replaceChildren()}
 onbeforeprint=()=>{if(!paper.className)build();fit()}
 onkeydown=e=>{if(e.key==='Escape')closePaper()}
 for(let i of [0,1])new Image().src='form'+i+'.png'
