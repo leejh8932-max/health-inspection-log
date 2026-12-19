@@ -289,7 +289,7 @@ function renderOriginal(){
  if(ri>0)border[0]=inner;
  if(c>1)border[3]=inner;
  }
- let css=['left:'+(offsetX+x[c-1])+'pt','top:'+(offsetY+y[ri])+'pt','width:'+w+'pt','height:'+height+'pt','align-items:'+vert,'background:'+style.bg,'color:'+style.fg,'font-family:'+style.font+',굴림,sans-serif','font-weight:'+(style.b?'bold':'normal'),'font-size:'+style.sz*scale+'pt','text-align:'+align,'font-style:'+(style.i?'italic':'normal'),'text-decoration:'+(style.ul?'underline':'none'),'padding:0 '+scale+'pt',...border.map((b,i)=>'border-'+['top','right','bottom','left'][i]+':'+b)].join(';');
+ let css=['left:'+(offsetX+x[c-1])+'pt','top:'+(offsetY+y[ri])+'pt','width:'+w+'pt','height:'+height+'pt','align-items:'+vert,'background:'+style.bg,'color:'+(tab===1||tab===2?'#000':style.fg),'font-family:'+style.font+',굴림,sans-serif','font-weight:'+(style.b?'bold':'normal'),'font-size:'+style.sz*scale+'pt','text-align:'+align,'font-style:'+(style.i?'italic':'normal'),'text-decoration:'+(style.ul?'underline':'none'),'padding:0 '+scale+'pt',...border.map((b,i)=>'border-'+['top','right','bottom','left'][i]+':'+b)].join(';');
  if(tab===3&&r>3&&[3,6,7].includes(c)&&(align==='left'||align==='right')){
   css+=';padding-'+align+':'+(c===7?12*scale+'pt':'calc(1em + '+scale+'pt)')
  }
