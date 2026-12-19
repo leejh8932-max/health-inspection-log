@@ -90,13 +90,17 @@ const nav=document.createElement('nav');nav.id='topnav';nav.innerHTML='<button c
 document.querySelector('main').prepend(nav);
 const section=document.createElement('section');section.id='report';section.innerHTML='<h1>사용총괄표</h1><div class="bar sheetbar"><div class="actions" id="formsNav"></div><button id="printForm">현재 별지 인쇄</button></div><div class="card" id="formBody"></div>';
 $('expense').after(section);
+function previousMonth(month){
+ const [year,m]=month.split('-').map(Number)
+ return m===1?(year-1)+'-12':year+'-'+String(m-1).padStart(2,'0')
+}
 function initReport(){
  const b=book();if(b.report)return b.report;
  const prior=Object.keys(state.books).filter(m=>m<state.month&&state.books[m].report).sort().pop();
  const last=prior&&state.books[prior].report;
  function amounts(k){return cats.map((_,i)=>{const old=last?.[k]?.[i];return [old?.[0]??original.amounts[i][0],old?old[1]+old[2]:0,0]})}
  b.report={one:amounts('one'),two:amounts('two'),meta:clone(last?.meta||original.meta),notes:Array(9).fill(''),extra:[]};
- b.report.meta[7]='';b.report.meta[0]=b.company
+ if(prior!==previousMonth(state.month)){b.report.meta[7]='';b.report.meta[0]=b.company}
  return b.report
 }
 function ledgerDetails(){return book().rows.map((r,i)=>{
@@ -147,7 +151,21 @@ function paintReport(){
   fold.open=expandedMonths.has(month)
   fold.ontoggle=()=>fold.open?expandedMonths.add(month):expandedMonths.delete(month)
   meta.before(fold)
-  fold.append(meta)
+  const copy=document.createElement('button')
+  copy.type='button'
+  copy.id='copySite'
+  copy.textContent='전월 현장정보 가져오기'
+  copy.onclick=()=>{
+   const prev=previousMonth(month)
+   const source=state.books[prev]?.report?.meta
+   if(!source?.some(value=>value.trim()))return alert(prev+'에 저장된 현장정보가 없습니다.')
+   if(!confirm(prev+' 현장정보 10개 항목으로 '+month+' 현장정보를 교체할까요? 누계공정률과 서명란도 포함됩니다. 지출 및 월별 사용금액은 유지됩니다.'))return
+   initReport().meta=clone(source)
+   expandedMonths.add(month)
+   save()
+   paintReport()
+  }
+  fold.append(copy,meta)
  }
  refreshPrint()
 }
@@ -357,6 +375,7 @@ main.ui #folderPanel{padding:8px 12px;border-color:#dae5ec;background:#f9fbfd;co
 .ui .r-note,.ui #count,.ui .empty{color:#61778d}
 .ui .siteFold{margin:0 0 16px;background:#f7fafc;box-shadow:none}
 .siteFold summary span{font-weight:400;color:#516a81;padding-left:14px;overflow-wrap:anywhere}
+#copySite{margin-top:14px;color:#007568}
 .siteFold .r-meta{margin:16px 0 0}
 .ui .wrap{border:1px solid #dce5ec;border-radius:9px}
 .ui .rtable th,.ui .rtable td,.ui .ledger td{border-color:#e1e8ef;padding:9px}
