@@ -43,21 +43,21 @@ function render(t){
  if(t){for(const row of v.p)if(row[6]===undefined)row[6]=isGood(row)?"good":"pair";renderPhotos();return}
  content.innerHTML='<div class="row spread bar"><div>작성 완료　<b id=count></b> / 23</div><div class=row><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><thead><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr></thead><tbody>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</tbody></table><div class=bar><div class="row spread"><label for="notes">기타 사항</label><div class="row"><button onclick="addNote(this.textContent)">보건관리자 공석</button><button onclick="addNote(this.textContent)">현장 휴무</button></div></div><br><textarea id="notes" rows="3" oninput="v.n=this.value;syncHoliday();save()">'+esc(v.n)+'</textarea></div>';progress();syncHoliday()
 }
-function isHoliday(){
- return (v.n||'').split('\n').some(line=>line.trim()==='현장 휴무')
+function hasResultDiagonal(){
+ return (v.n||'').split('\n').some(line=>['현장 휴무','보건관리자 공석'].includes(line.trim()))
 }
 function holidayLine(style){
- return `<svg aria-label="현장 휴무" role="img" style="${style};stroke:black;stroke-width:1;stroke-linecap:butt"><line x1="0" y1="100%" x2="100%" y2="0"/></svg>`
+ return `<svg aria-label="점검 및 조치결과 대각선" role="img" style="${style};stroke:black;stroke-width:1;stroke-linecap:butt"><line x1="0" y1="100%" x2="100%" y2="0"/></svg>`
 }
 function syncHoliday(){
- const table=content.querySelector('table'),closed=isHoliday()
+ const table=content.querySelector('table'),closed=hasResultDiagonal()
  if(table.classList.contains('holiday')===closed)return
  table.classList.toggle('holiday',closed)
  const bar=content.querySelector('.bar')
  bar.querySelectorAll('button').forEach(button=>button.disabled=closed)
  bar.firstElementChild.hidden=closed
  if(closed){
-  bar.insertAdjacentHTML('afterbegin','<strong>현장 휴무 · 입력한 결과는 보관되며 인쇄되지 않습니다.</strong>')
+  bar.insertAdjacentHTML('afterbegin','<strong>대각선 표시 중 · 입력한 결과는 보관되며 인쇄되지 않습니다.</strong>')
   table.rows[1].lastElementChild.insertAdjacentHTML('beforeend',holidayLine('position:absolute;inset:0 0 0 auto;width:51%;height:100%;pointer-events:none'))
  }else{
   bar.querySelector('strong').remove()
@@ -319,7 +319,7 @@ function build(){
  ;[v.a,v.b,n].forEach((s,i)=>box(87,167+i*20.2,45,18,s+'명',10,'flex-end'))
  ;[[138,87,num(total)+' 명'],[230,87,d+'일'],[322,90,num(h)+' 시간']].forEach(([x,w,s])=>box(x,167,w,58,s,10,'flex-end'))
  box(418,187,77,37,v.c,10,'center');box(499,187,60,37,acc,10,'center')
- if(isHoliday())html+=holidayLine(`left:${1059.5/1786*100}%;top:${746/2526*100}%;width:${621/1786*100}%;height:${1575/2526*100}%`)
+ if(hasResultDiagonal())html+=holidayLine(`left:${1059.5/1786*100}%;top:${746/2526*100}%;width:${621/1786*100}%;height:${1575/2526*100}%`)
  else v.r.forEach((s,i)=>box(355,Y[i]+1,202,Y[i+1]-Y[i]-2,s,7))
  box(139,776,418,39,v.n,9);html+='</div>';page(1)
  v.p.forEach((r,i)=>{let y=126+i*140.2
