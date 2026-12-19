@@ -319,7 +319,7 @@ function selectPrintDays(){
  const selected=()=>boxes.filter(b=>b.checked).map(b=>b.value).reverse()
  function update(){
   const n=selected().length
-  dlg.querySelector('b').textContent=n+'일 선택'
+  dlg.querySelector('b').textContent=n+'일 선택 · '+n*(dlg.querySelector('#withPhotos').checked?2:1)+'쪽'
   all.checked=n===dates.length
   all.indeterminate=n>0&&!all.checked
   see.disabled=!n
