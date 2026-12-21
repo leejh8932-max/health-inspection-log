@@ -112,6 +112,7 @@ function details(){return ledgerDetails().concat(initReport().extra.map((r,j)=>(
 const catOptions=(selected,empty=false)=>(empty?'<option value="0">항목 선택</option>':'')+cats.map((c,i)=>'<option value="'+(i+1)+'" '+(selected===i+1?'selected':'')+'>'+esc(c)+'</option>').join('');
 function reportTotals(rs){return cats.map((_,i)=>rs.filter(r=>r.cat===i+1).reduce((a,r)=>a+supply(r),0))}
 function num(n){return '<td class="num">'+fmt(n)+'</td>'}
+function defaultUnit(kind){return kind==='협력사'?'EA':'월'}
 function report3(print){
  const rs=details(),sums=reportTotals(rs),pending=rs.filter(r=>!r.cat);
  let body='';for(const cat of [...(pending.length?[0]:[]),...cats.map((_,i)=>i+1)]){
@@ -121,7 +122,7 @@ function report3(print){
  body+='<tr><td>'+esc(r.date)+'</td><td>'+esc(r.n)+'</td><td>'+esc(r.u)+'</td>'+num(r.q)+num(r.p)+num(supply(r))+'<td>'+esc(r.v)+'</td>'+(print?'':'<td>'+action+'</td>')+'</tr>'}
  body+='<tr class="sum"><td colspan="5">소계</td>'+num(group.reduce((a,r)=>a+supply(r),0))+'<td colspan="'+(print?1:2)+'"></td></tr>'}
  body+='<tr class="sum"><td colspan="5">분류된 사용금액 합계</td>'+num(sums.reduce((a,b)=>a+b,0))+'<td colspan="'+(print?1:2)+'"></td></tr>';
- let add='';if(!print){const r=initReport().extra[editExtra]||{kind:reportKind,cat:0,date:state.month.replace('-','.'),n:'',v:reportVendor,u:'월',q:1,p:''};
+ let add='';if(!print){const r=initReport().extra[editExtra]||{kind:reportKind,cat:initReport().extra.at(-1)?.cat||0,date:state.month.replace('-','.'),n:'',v:reportVendor,u:defaultUnit(reportKind),q:1,p:''};
  const input=(k,title,type='text',opts='required')=>'<label>'+title+'<input name="'+k+'" type="'+type+'" '+opts+' value="'+esc(r[k])+'"></label>';
  add='<h2>인건비 · 협력사 사용액 '+(editExtra===null?'추가':'수정')+'</h2><form id="extraForm"><div class="grid"><label>구분<select name="kind"><option>인건비</option><option '+(r.kind==='협력사'?'selected':'')+'>협력사</option></select></label><label>고정 항목<select name="cat" required>'+(r.cat===0?'<option value="">항목 선택</option>':'')+catOptions(r.cat)+'</select></label>'+input('date','사용일자')+input('n','사용내역')+input('v','업체 · 성명')+input('u','단위','text','')+input('q','수량','number','required min="0.001" step="0.001"')+input('p','단가 (원)','number','required min="0" step="1"')+'</div><div class="actions line"><button class="primary">'+(editExtra===null?'내역 추가':'수정 저장')+'</button>'+(editExtra===null?'':'<button type="button" data-cancel>취소</button>')+'</div></form><p class="r-note">지출은 공급가액으로 집계합니다. 각 내역의 분류 칸에서 1~9번을 직접 선택하세요. 미분류 금액은 항목 소계에서 제외됩니다.</p>'}
  return add+'<div class="wrap"><table class="rtable '+(print?'':'r-wide')+'"><thead><tr>'+['사용일자','사용내역','단위','수량','단가','금액','비고',...(print?[]:['분류 · 수정'])].map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></div>'
@@ -129,8 +130,8 @@ function report3(print){
 function amountsView(print){
  const d=initReport(),one=tab===1,k=one?'one':'two',a=d[k],sum=[0,1,2].map(j=>a.reduce((v,r)=>v+r[j],0)),ratio=(n,v)=>v?(100*n/v).toFixed(2)+'%':'0.00%';
  function row(values,i){const [budget,prev,now]=values,acc=prev+now,rest=budget-acc;
- const attrs=one?'type="text" inputmode="numeric" class="wonInput"':'type="number" step="1"'
- const cell=(n,j)=>print||i<0?num(n):'<td><input aria-label="'+esc(cats[i])+' '+['계획금액','전월까지','금월'][j]+'" '+attrs+' data-amount="'+i+','+j+'" value="'+(one?fmt(n):n)+'"></td>';
+ const attrs='type="text" inputmode="numeric" class="wonInput"'
+ const cell=(n,j)=>print||i<0?num(n):'<td><input aria-label="'+esc(cats[i])+' '+['계획금액','전월까지','금월'][j]+'" '+attrs+' data-amount="'+i+','+j+'" value="'+fmt(n)+'"></td>';
  return '<tr'+(i<0?' class="sum"':'')+'><td>'+(i<0?'합계':esc(cats[i]))+'</td>'+cell(budget,0)+(one?'':'<td>'+ratio(budget,sum[0])+'</td>')+cell(prev,1)+cell(now,2)+num(acc)+(one?'<td>'+ratio(acc,budget)+'</td>':num(rest)+'<td>'+ratio(rest,budget)+'</td><td>'+(i<0?'':print?esc(d.notes[i]):'<input aria-label="비고" data-note="'+i+'" value="'+esc(d.notes[i])+'">')+'</td>')+'</tr>'}
  const meta=one?(print?'<table class="rtable">'+Array.from({length:5},(_,i)=>'<tr>'+[2*i,2*i+1].filter(j=>j<9).map(j=>'<th>'+fields[j]+'</th><td>'+esc(d.meta[j])+'</td>').join('')+'</tr>').join('')+'</table>':'<div class="grid r-meta">'+fields.map((v,i)=>'<label>'+v+'<textarea data-meta="'+i+'">'+esc(d.meta[i])+'</textarea></label>').join('')+'</div>'):'';
  return (print?'':'<div class="actions"><button class="primary" id="copyAmounts">별지 3호 금액 반영</button><span class="r-note">이 별지의 금월 금액만 복사합니다. 이후 직접 수정할 수 있습니다.</span></div><hr>')+meta+'<div class="wrap"><table class="rtable '+(print?'':'r-wide')+'"><thead><tr>'+(one?['항목','계상된 안전관리비','전월까지','금월','누계','비율']:['사용 항목','계획금액','계획 비율','전회까지 누계','금회금액','소계','잔액','잔액 비율','비고']).map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+(one?'':row(sum,-1))+a.map(row).join('')+(one?row(sum,-1):'')+'</tbody></table></div>'+(one&&print?'<footer><p>위와 같이 산업안전보건관리비 사용내역서를 작성하였습니다.</p>'+esc(book().date)+'<p>'+esc(d.meta[9])+'</p></footer>':'')
@@ -197,16 +198,16 @@ $('formBody').addEventListener('keydown',e=>{
 $('formBody').addEventListener('focusout',e=>{
  const t=e.target
  if(!t.matches('.wonInput'))return
- const [i,j]=t.dataset.amount.split(',').map(Number),d=initReport()
+ const [i,j]=t.dataset.amount.split(',').map(Number),amounts=initReport()[tab===1?'one':'two']
  const raw=t.value.trim(),value=Number(raw.replaceAll(',',''))
  if((raw&&!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw))||!Number.isSafeInteger(value)){
-  t.value=fmt(d.one[i][j])
+  t.value=fmt(amounts[i][j])
   alert('원 단위 정수를 입력하세요. 기존 금액을 유지합니다.')
   return
  }
  t.value=fmt(value)
- if(value===d.one[i][j])return
- d.one[i][j]=value
+ if(value===amounts[i][j])return
+ amounts[i][j]=value
  save()
  // Keep input nodes in place so Tab and mouse navigation work across cells.
  const next=document.createElement('template')
@@ -218,10 +219,10 @@ $('formBody').addEventListener('focusout',e=>{
  refreshPrint()
 })
 $('formBody').onchange=e=>{const t=e.target,d=initReport();
+ if(t.matches('#extraForm [name=kind]')){t.form.elements.u.value=defaultUnit(t.value);return}
  if(t.matches('.wonInput'))return
  if(t.hasAttribute('data-cat'))book().rows[+t.dataset.cat].reportCat=Number(t.value);
  else if(t.hasAttribute('data-extra-cat'))d.extra[+t.dataset.extraCat].cat=Number(t.value);
- else if(t.hasAttribute('data-amount')){const [i,j]=t.dataset.amount.split(',').map(Number);if(!t.checkValidity()||!Number.isSafeInteger(Number(t.value))){alert('원 단위 정수를 입력하세요.');paintReport();return}d[tab===1?'one':'two'][i][j]=Number(t.value)}
  else if(t.hasAttribute('data-meta'))d.meta[+t.dataset.meta]=t.value;
  else if(t.hasAttribute('data-note'))d.notes[+t.dataset.note]=t.value;
  else return;save();if(t.hasAttribute('data-meta')||t.hasAttribute('data-note'))refreshPrint();else paintReport()};
