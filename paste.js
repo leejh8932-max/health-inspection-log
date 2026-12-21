@@ -52,9 +52,9 @@ dlg.innerHTML=`
  <p><b>1. 작성 월과 거래업체를 확인하세요.</b> 한 번에 한 업체씩 등록합니다. 개별 거래일은 저장되지 않으며, 모든 품목이 오른쪽 위 작성 월에 들어갑니다.</p>
  <p><b>2. 엑셀에서 초록색 테두리 안쪽처럼 선택하고 Ctrl+C를 누르세요.</b> 날짜 열의 제목부터 마지막 품목의 금액 또는 부가세까지 선택합니다. 상단 업체 정보와 하단 합계는 빼세요.</p>
  <div class="actions" id="guideFormats" role="group" aria-label="거래명세서 양식 예시">
-  <button type="button" aria-pressed="true">날짜 · 품목 · 금액</button>
-  <button type="button" aria-pressed="false">Date · 품명 · 부가세</button>
-  <button type="button" aria-pressed="false">일자 · 품명 · 공급가액</button>
+  <button type="button" aria-pressed="true">날짜/품목/금액(SMMRO)</button>
+  <button type="button" aria-pressed="false">Date/품목/부가세(형원)</button>
+  <button type="button" aria-pressed="false">일자/품명/공급가액(체크안전)</button>
  </div>
  <div id="guideSheet" aria-live="polite"></div>
  <p><b>3. 아래 입력란에 Ctrl+V로 붙여넣으세요.</b> 노란 날짜 열은 함께 복사해도 자동 제외됩니다. 날짜가 빈 행도 품명이 있으면 확인하세요. 적요·비고는 제외되며, 열 제목과 빈 행·합계 행은 품목으로 등록하지 않습니다.</p>
