@@ -299,8 +299,9 @@ function renderOriginal(){
  const text=category?raw.replace(/^(\d+\.)\s*/, '$1 ').replace(/\s*\n\s*/g,'\n'):raw;
  const height=y[bottomIndex+1]-y[ri],w=x[end]-x[c-1];
  const unitPrice=tab===3&&c===6&&r>3&&typeof value==='number';
- const rightTotal=(tab===3&&record.src===61&&c===7)||(tab===1&&record.src===24&&c===4);
- const align=unitPrice||rightTotal?'right':style.align||((typeof value==='number')?'right':'left'),vert=style.vert==='top'?'flex-start':style.vert==='bottom'?'flex-end':'center';
+ const summaryNumber=(tab===1&&r>=15&&r<=24&&c>=4&&c<=8)||(tab===2&&r>=5&&r<=14&&c>=2&&c<=8);
+ const rightTotal=tab===3&&record.src===61&&c===7;
+ const align=summaryNumber||unitPrice||rightTotal?'right':style.align||((typeof value==='number')?'right':'left'),vert=style.vert==='top'?'flex-start':style.vert==='bottom'?'flex-end':'center';
  const border=style.edges.map(v=>v.replace(/^([\d.]+)pt/,(_,n)=>(n*scale)+'pt'));
  if(tab===1||tab===2){
  const firstTableRow=tab===1?2:3,lastTableRow=tab===1?24:14;
@@ -322,6 +323,10 @@ function renderOriginal(){
  if(c>1)border[3]=inner;
  }
  let css=['left:'+(offsetX+x[c-1])+'pt','top:'+(offsetY+y[ri])+'pt','width:'+w+'pt','height:'+height+'pt','align-items:'+vert,'background:'+style.bg,'color:'+(tab===1||tab===2?'#000':style.fg),'font-family:'+style.font+',굴림,sans-serif','font-weight:'+(style.b?'bold':'normal'),'font-size:'+style.sz*scale+'pt','text-align:'+align,'font-style:'+(style.i?'italic':'normal'),'text-decoration:'+(style.ul?'underline':'none'),'padding:0 '+scale+'pt',...border.map((b,i)=>'border-'+['top','right','bottom','left'][i]+':'+b)].join(';');
+ if(summaryNumber){
+  const totalRow=tab===1?r===24:r===5;
+  css+=';font-family:Arial,sans-serif;font-size:8pt;font-variant-numeric:tabular-nums;white-space:nowrap;align-items:center;padding:0 4pt 0 1pt;font-weight:'+(totalRow?'bold':'normal');
+ }
  if(tab===3&&r>3&&[3,6,7].includes(c)&&(align==='left'||align==='right')){
   css+=';padding-'+align+':'+(c===7?12*scale+'pt':'calc(1em + '+scale+'pt)')
  }
@@ -417,7 +422,8 @@ main.ui #folderPanel{padding:8px 12px;border-color:#dae5ec;background:#f9fbfd;co
 .ui .rtable .sum td,.ui .sub td{background:#e4f5f1;color:#12594f}
 .ui .rtable .section td{background:#edf3f8;color:#27465f}
 .ui .ledger button{padding:4px 8px;font-size:12px}
-.ui .rtable .wonInput{min-width:138px}
+.ui .rtable input[data-amount]{min-width:138px;text-align:right;font-size:13px;padding-right:10px}
+.ui .rtable.r-wide:has([data-amount]) td.num{font-size:13px;padding-right:12px;text-align:right}
 .ui .wonInput,.ui .num,.ui input[type=number]{font-variant-numeric:tabular-nums;text-align:right}
 .ui #form .grid{grid-template-columns:1.35fr 1.5fr 1fr .65fr 1fr 1fr}
 .ui #extraForm .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
