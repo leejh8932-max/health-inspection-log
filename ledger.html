@@ -39,7 +39,7 @@ $('form').oninput=calc;$('cancel').onclick=clearForm;
 $('form').onsubmit=e=>{e.preventDefault();let r={v:f.v.value.trim(),n:f.n.value.trim(),s:f.s.value.trim(),q:Number(f.q.value),p:Number(f.p.value),mode:f.mode.value,t:calc()};if(!r.v||!r.n||!Number.isSafeInteger(supply(r)+r.t)){alert('업체명, 품명 및 금액을 확인하세요.');return}if(editing===null){book().rows.push(r);expenseVendor=r.v}else {const old=book().rows[editing];const cat=ledgerDetails()[editing].cat;book().rows[editing]={...old,...r,reportCat:cat}};save();clearForm();draw();f.n.focus()};
 $('ledger').onclick=e=>{let btn=e.target.closest('button');if(!btn)return;if(btn.hasAttribute('data-album'))return openAlbum(book().rows[btn.dataset.album].v);let i=Number(btn.dataset.edit??btn.dataset.del),r=book().rows[i];if(btn.hasAttribute('data-edit')){editing=i;for(let k of ['v','n','s','p','q'])f[k].value=r[k];f.mode.value=r.mode??(r.t===0?'zero':r.t===Math.round(supply(r)/10)?'auto':'manual');f.tax.value=r.t;$('cancel').hidden=false;$('formtitle').textContent='품목 수정';$('submit').textContent='수정 저장';calc();f.n.focus()}else if(confirm(r.n+' 품목을 삭제할까요?')){book().rows.splice(i,1);clearForm();save();draw()}};
 for(let k of ['site','company','signature','date'])$(k).oninput=()=>{book()[k]=$(k).value;save();draw()};
-$('month').onchange=e=>{let m=e.target.value;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)){e.target.value=state.month;return}if(!state.books[m]){initReport();const {report,...base}=book();state.books[m]={...base,date:m+'-01',rows:[]}};state.month=m;save();load()};
+$('month').onchange=e=>{let m=e.target.value;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)){e.target.value=state.month;return}if(!state.books[m]){initReport();const {report,...base}=book();state.books[m]={...base,date:m+'-01',rows:[]}};state.month=m;initReport();save();load()};
 $('preview').onclick=()=>{document.body.classList.add('preview');scrollTo(0,0)};$('back').onclick=()=>document.body.classList.remove('preview');$('print').onclick=()=>window.print();
 $('backup').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='안전관리비-전체장부-'+state.month+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
 
@@ -94,11 +94,49 @@ function previousMonth(month){
  const [year,m]=month.split('-').map(Number)
  return m===1?(year-1)+'-12':year+'-'+String(m-1).padStart(2,'0')
 }
+function carryAmounts(rows){
+ return rows.map(([budget,previous,current])=>[budget,previous+current,0])
+}
+function setupBudgetControls(){
+ const name=tab===1?'계상된 안전관리비':'계획금액'
+ const sheet=tab===1?'one':'two'
+ const lock=document.createElement('button')
+ lock.id='budgetLock'
+ lock.type='button'
+ const inputs=$('formBody').querySelectorAll('input[data-amount$=",0"]')
+ function setLocked(locked){
+  lock.setAttribute('aria-pressed',String(locked))
+  lock.textContent=name+' 잠금 '+(locked?'ON':'OFF')
+  inputs.forEach(input=>{
+   input.readOnly=locked
+   input.tabIndex=locked?-1:0
+  })
+ }
+ setLocked(true)
+ lock.onclick=()=>setLocked(lock.getAttribute('aria-pressed')!=='true')
+ const carry=document.createElement('button')
+ carry.id='carryAmounts'
+ carry.type='button'
+ carry.textContent='전월 금액 가져오기'
+ carry.onclick=()=>{
+  const prev=previousMonth(state.month)
+  const source=state.books[prev]?.report?.[sheet]
+  if(!source)return alert(prev+'에 저장된 별지 '+tab+'호가 없습니다.')
+  const rows=initReport()[sheet],next=carryAmounts(source)
+  const changesBudget=next.some(([amount],i)=>amount!==rows[i][0])
+  if(changesBudget&&inputs[0].readOnly)return alert('전월과 '+name+' 값이 다릅니다. 교체하려면 잠금을 OFF로 바꾼 뒤 다시 가져오세요.')
+  if(!confirm(prev+' 별지 '+tab+'호에서 '+name+' 및 항목별 '+(tab===1?'누계':'소계')+'를 가져올까요?\n이번 달의 기존 '+name+' 및 전월 누계는 교체되며 금월 사용액은 유지됩니다.'))return
+  rows.forEach((row,i)=>{row[0]=next[i][0];row[1]=next[i][1]})
+  save()
+  paintReport()
+ }
+ $('copyAmounts').before(lock,carry)
+}
 function initReport(){
  const b=book();if(b.report)return b.report;
  const prior=Object.keys(state.books).filter(m=>m<state.month&&state.books[m].report).sort().pop();
  const last=prior&&state.books[prior].report;
- function amounts(k){return cats.map((_,i)=>{const old=last?.[k]?.[i];return [old?.[0]??original.amounts[i][0],old?old[1]+old[2]:0,0]})}
+ function amounts(k){return last?carryAmounts(last[k]):cats.map((_,i)=>[original.amounts[i][0],0,0])}
  b.report={one:amounts('one'),two:amounts('two'),meta:clone(last?.meta||original.meta),notes:Array(9).fill(''),extra:[]};
  if(prior!==previousMonth(state.month)){b.report.meta[7]='';b.report.meta[0]=b.company}
  return b.report
@@ -141,6 +179,7 @@ function paintReport(){
  if(!document.body.classList.contains('reports'))return;
  $('formsNav').innerHTML=[1,2,3].map((n)=>'<button data-sheet="'+n+'" class="'+(tab===n?'activeTab':'')+'">별지 '+n+'호 · '+['사용총괄표','총괄현황','항목별 사용내역'][n-1]+'</button>').join('');
  $('formBody').innerHTML=tab===3?report3(false):amountsView(false);
+ if(tab===1||tab===2)setupBudgetControls()
  const meta=$('formBody').querySelector('.r-meta')
  if(meta){
   const fold=document.createElement('details'),month=state.month
@@ -190,14 +229,17 @@ $('formBody').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new For
  if(adding)$('extraForm').elements.n.focus()};
 $('formBody').addEventListener('focusin',e=>{
  const t=e.target
- if(t.matches('.wonInput'))t.value=t.value.replaceAll(',','')
+ if(!t.readOnly&&t.matches('.wonInput')&&t.value.includes(',')){
+  t.value=t.value.replaceAll(',','')
+  t.select()
+ }
 })
 $('formBody').addEventListener('keydown',e=>{
  if(e.key==='Enter'&&!e.isComposing&&e.target.matches('.wonInput'))e.target.blur()
 })
 $('formBody').addEventListener('focusout',e=>{
  const t=e.target
- if(!t.matches('.wonInput'))return
+ if(t.readOnly||!t.matches('.wonInput'))return
  const [i,j]=t.dataset.amount.split(',').map(Number),amounts=initReport()[tab===1?'one':'two']
  const raw=t.value.trim(),value=Number(raw.replaceAll(',',''))
  if((raw&&!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(raw))||!Number.isSafeInteger(value)){
@@ -423,6 +465,9 @@ main.ui #folderPanel{padding:8px 12px;border-color:#dae5ec;background:#f9fbfd;co
 .ui .rtable .sum td,.ui .sub td{background:#e4f5f1;color:#12594f}
 .ui .rtable .section td{background:#edf3f8;color:#27465f}
 .ui .ledger button{padding:4px 8px;font-size:12px}
+.ui .rtable input.wonInput:read-only{background:#eff3f7;color:#41566c;border-color:#dce5ed;cursor:default}
+.ui #budgetLock[aria-pressed=true]{color:#174e56;background:#e5f4f1;border-color:#abd6ce}
+.ui #budgetLock[aria-pressed=false]{color:#924800;background:#fff5e1;border-color:#e7b870}
 .ui .rtable input[data-amount]{min-width:138px;text-align:right;font-size:13px;padding-right:10px}
 .ui .rtable.r-wide:has([data-amount]) td.num{font-size:13px;padding-right:12px;text-align:right}
 .ui .wonInput,.ui .num,.ui input[type=number]{font-variant-numeric:tabular-nums;text-align:right}
