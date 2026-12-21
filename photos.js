@@ -7,7 +7,7 @@ const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})
 const fields=['site','kind','place','purchase','caption','corner']
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const dateText=d=>d?"'"+d.slice(2).replaceAll('-','.'):''
-const caption=r=>r.n+(r.s?'('+r.s+')':'')+' '+r.q+'EA'
+const caption=r=>r.n+(r.s?'('+r.s+')':'')+' '+r.q+(r.u||'EA')
 let db,album,index=0,version=0,drag=null
 const current=()=>album.items[index]
 const book=()=>ledger.books[$('month').value]||{}
