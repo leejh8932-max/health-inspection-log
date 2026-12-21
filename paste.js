@@ -31,9 +31,36 @@ dlg.innerHTML=`
 #pasteLedger button:disabled{opacity:.45;cursor:default}
 #pasteLedger p{margin:8px 0;font-size:13px}
 #pasteLedger td button{padding:5px 8px}
+#pasteGuide{margin:12px 0 0;border:1px solid #cce1e5;border-radius:9px;background:#f6fafb;padding:10px 14px;line-height:1.65}
+#pasteGuide summary{color:#00685e;cursor:pointer;font-weight:bold;font-size:14px}
+#pasteGuide .actions{gap:6px;margin:12px 0 6px}
+#pasteGuide button{padding:6px 10px}
+#pasteGuide button[aria-pressed=true]{color:white;background:#086e64}
+#pasteGuide .guideScroll{overflow-x:auto;padding:2px 0}
+#pasteGuide td{border:1px solid #ced9de;text-align:center;color:#536374;background:#edf1f4}
+#pasteGuide .take{background:white;color:#17384e}
+#pasteGuide .dateCol{background:#fff4db;color:#784d0b;border-left:2px solid #007d6e}
+#pasteGuide .edge{border-right:2px solid #007d6e}
+#pasteGuide tr:first-child .take{font-weight:bold;border-top:2px solid #007d6e}
+#pasteGuide tr:nth-child(3) .take{border-bottom:2px solid #007d6e}
+#guideSheet b{color:#007367}
 </style>
 <div class="pad">
 <div class="bar"><h2 id="pasteTitle">엑셀 일괄 붙여넣기</h2><b id="pasteMonth"></b></div>
+<details id="pasteGuide">
+ <summary>엑셀 복사 범위와 붙여넣기 도움말</summary>
+ <p><b>1. 작성 월과 거래업체를 확인하세요.</b> 한 번에 한 업체씩 등록합니다. 개별 거래일은 저장되지 않으며, 모든 품목이 오른쪽 위 작성 월에 들어갑니다.</p>
+ <p><b>2. 엑셀에서 초록색 테두리 안쪽처럼 선택하고 Ctrl+C를 누르세요.</b> 날짜 열의 제목부터 마지막 품목의 금액 또는 부가세까지 선택합니다. 상단 업체 정보와 하단 합계는 빼세요.</p>
+ <div class="actions" id="guideFormats" role="group" aria-label="거래명세서 양식 예시">
+  <button type="button" aria-pressed="true">날짜 · 품목 · 금액</button>
+  <button type="button" aria-pressed="false">Date · 품명 · 부가세</button>
+  <button type="button" aria-pressed="false">일자 · 품명 · 공급가액</button>
+ </div>
+ <div id="guideSheet" aria-live="polite"></div>
+ <p><b>3. 아래 입력란에 Ctrl+V로 붙여넣으세요.</b> 노란 날짜 열은 함께 복사해도 자동 제외됩니다. 날짜가 빈 행도 품명이 있으면 확인하세요. 적요·비고는 제외되며, 열 제목과 빈 행·합계 행은 품목으로 등록하지 않습니다.</p>
+ <p><b>4. 품목 수와 합계를 대조한 뒤 ‘일괄 등록’을 누르세요.</b> 열이 잘못 연결되면 열별 선택 상자에서 바꾸세요. 빨간 행은 수정하거나 제외하고, 노란 행은 중복 구매인지 확인하세요.</p>
+ <button type="button" id="guideDone">도움말 접고 입력하기</button>
+</details>
 <div class="options">
 <label>거래업체명<input id="pasteVendor" list="vendors" placeholder="한 업체씩 등록"></label>
 <label>세액 계산<select id="pasteTax"><option value="auto">10% 자동</option><option value="manual">명세서 세액</option><option value="zero">0원</option></select></label>
@@ -48,6 +75,39 @@ dlg.innerHTML=`
 </div></div>
 <footer class="bar pad"><strong id="pasteSum" role="status"></strong><div class="actions"><button id="pasteClear">초기화</button><button id="pasteCancel">취소</button><button class="primary" id="pasteApply" disabled>일괄 등록</button></div></footer>`
 const vendor=$('pasteVendor'),tax=$('pasteTax'),source=$('pasteText'),body=$('pasteRows'),apply=$('pasteApply')
+// Recreate only the column layouts with fictional items and prices.
+const formats=[
+ ['날짜','품목','금액','','*'],
+ ['Date','품명','금액','적요','총계'],
+ ['일자','품명','공급가액','비고','합계']
+]
+function showExample(index){
+ const [date,name,amount,extra,total]=formats[index]
+ const vat=index===1
+ const rows=[
+  [date,name,'규격','단위','수량','단가',amount],
+  ['12/01','안전모','백색','EA','3','10,000','30,000'],
+  ['','안전장갑','대','EA','5','2,000','10,000'],
+  [total,'','','','','','40,000']
+ ]
+ if(vat)rows.forEach((row,i)=>row.push(['부가세','3,000','1,000','4,000'][i]))
+ const last=rows[0].length-1
+ if(extra)rows.forEach((row,i)=>row.push(i?'':extra))
+ $('guideSheet').innerHTML=`<div class="guideScroll"><table aria-label="엑셀 복사 범위 예시"><tbody>${rows.map((row,i)=>
+  '<tr>'+row.map((value,j)=>{
+   const selected=i<3&&j<=last
+   const classes=[selected?'take':'skip',selected&&j===0?'dateCol':'',selected&&j===last?'edge':'']
+   return '<td class="'+classes.join(' ')+'">'+value+'</td>'
+  }).join('')+'</tr>').join('')}</tbody></table></div>
+  <p><b>예시 결과</b>　품목 2개 · 공급가액 40,000원　｜　${vat?'부가세 열을 포함하면 명세서 세액 4,000원을 사용합니다.':'세액 열이 없으면 10%가 자동으로 더해집니다. 부가세 포함 여부를 확인하세요.'}</p>`
+ Array.from($('guideFormats').children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)))
+}
+Array.from($('guideFormats').children).forEach((button,i)=>button.onclick=()=>showExample(i))
+showExample(0)
+$('guideDone').onclick=()=>{
+ $('pasteGuide').open=false
+ ;(vendor.value.trim()?source:vendor).focus()
+}
 const labels={n:'품명',s:'규격',u:'단위',q:'수량',p:'단가',base:'공급가액',t:'세액'}
 const fields=Object.keys(labels)
 let rows=[],map=[],draft=[],origin='',dirty=false
@@ -206,7 +266,9 @@ function resetPaste(){
 $('openPaste').onclick=()=>{
  vendor.value=f.v.value.trim()
  $('pasteMonth').textContent=state.month
+ $('pasteGuide').open=false
  dlg.showModal()
+ dlg.scrollTop=0
  resetPaste()
  if(!vendor.value)vendor.focus()
 }
