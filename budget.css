@@ -1,0 +1,42 @@
+#budget,#budgetPaper,.budgetMode #expense,.budgetMode #ledgerTools+.bar{display:none}
+.budgetMode #budget{display:block}
+#budget .card{padding:16px}
+#budget .bar{margin:8px 0}
+#budget .grid{margin:12px 0}
+#budget .grid label{min-width:160px}
+#budget .stats{gap:12px;padding:14px 20px}
+#budget .stats strong{font-size:18px}
+#budget p{color:#516b7b;font-size:13px;margin:8px 0}
+#budget .warn{color:#a34118;font-weight:bold}
+#budget table{border-collapse:collapse;font-size:13px;white-space:nowrap;width:100%}
+#budget :is(td,th){padding:8px;text-align:right}
+#budget :is(td,th):first-child{text-align:left}
+#budget td:first-child{white-space:normal;min-width:146px;max-width:200px;word-break:keep-all}
+#budget td input{width:127px;text-align:right;padding:7px}
+#budget input:read-only{background:#eef3f7}
+#budget td button{padding:4px 7px;font-size:12px}
+#budget td small{display:block;color:#527285;margin-top:4px}
+#budget .manual{background:#fff6e3;border-color:#cd9344}
+#budget .selected td{background:#eaf7f5}
+#budget .total{background:#dff3ec;font-weight:bold}
+#budget textarea{width:100%;height:112px;resize:vertical;font:inherit;border:1px solid #cddce7;border-radius:7px;padding:10px}
+#budget .check{display:flex;gap:7px;align-items:center}
+#budget .check input{width:auto;accent-color:#007e70}
+#budget .wrap{margin-top:12px}
+#budget .breakdown{max-height:300px}
+#budget .noteBox{min-width:190px}
+#budget .noteBox textarea{height:55px;display:block}
+#budget .noteBox button{margin-top:4px}
+#budget #useLock[aria-pressed=false]{background:#fff3dc}
+#budget #planVendor{width:min(310px,100%)}
+#budgetPaper svg{display:block;width:296.8mm;height:209.8mm;background:white}
+#budgetPaper .tools{position:sticky;top:0;left:0;display:flex;justify-content:center;gap:10px;padding:12px;background:#fff}
+@media screen{
+ #budgetPaper.open{display:block;position:fixed;inset:0;overflow:auto;background:#263847ef;z-index:20}
+ #budgetPaper svg{margin:18px auto}
+ @media(max-width:600px){#topnav button[data-main]{padding:8px 10px;font-size:13px}}
+}
+@media print{
+ body.budgetMode #paper,body.budgetMode #reportPrint,#budgetPaper .tools{display:none!important}
+ body.budgetMode #budgetPaper{display:block;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}

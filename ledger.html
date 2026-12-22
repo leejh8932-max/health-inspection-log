@@ -34,7 +34,7 @@ $('paper').innerHTML='<div class="print-head"><div><h1>('+Number(state.month.sli
 function calc(){let base=supply({q:Number(f.q.value),p:Number(f.p.value)}),manual=f.mode.value==='manual',t=manual?Number(f.tax.value):f.mode.value==='auto'?Math.round(base/10):0;$('taxlabel').hidden=!manual;f.tax.required=manual;f.tax.disabled=!manual;$('calc').textContent='공급가액 '+fmt(base)+' 원　 +　세액 '+fmt(t)+' 원　 =　'+fmt(base+t)+' 원';return t}
 let expenseVendor='',reportVendor='',reportKind='인건비'
 function clearForm(){editing=null;$('form').reset();f.v.value=expenseVendor;$('cancel').hidden=true;$('formtitle').textContent=$('submit').textContent='품목 추가';calc()}
-function load(){expenseVendor=reportVendor='';reportKind='인건비';editExtra=null;let b=book();$('importHint').hidden=Object.values(state.books).some(x=>x.rows.length||x.report?.extra?.length);$('month').value=state.month;for(let k of ['site','company','signature','date'])$(k).value=b[k];clearForm();draw();if(document.body.classList.contains("reports")){editExtra=null;paintReport()}}
+function load(){expenseVendor=reportVendor='';reportKind='인건비';editExtra=null;let b=book();$('importHint').hidden=Object.values(state.books).some(x=>x.rows.length||x.report?.extra?.length);$('month').value=state.month;for(let k of ['site','company','signature','date'])$(k).value=b[k];clearForm();draw();window.refreshBudget?.();if(document.body.classList.contains("reports")){editExtra=null;paintReport()}}
 $('form').oninput=calc;$('cancel').onclick=clearForm;
 $('form').onsubmit=e=>{e.preventDefault();let r={v:f.v.value.trim(),n:f.n.value.trim(),s:f.s.value.trim(),q:Number(f.q.value),p:Number(f.p.value),mode:f.mode.value,t:calc()};if(!r.v||!r.n||!Number.isSafeInteger(supply(r)+r.t)){alert('업체명, 품명 및 금액을 확인하세요.');return}if(editing===null){book().rows.push(r);expenseVendor=r.v}else {const old=book().rows[editing];const cat=ledgerDetails()[editing].cat;book().rows[editing]={...old,...r,reportCat:cat}};save();clearForm();draw();f.n.focus()};
 $('ledger').onclick=e=>{let btn=e.target.closest('button');if(!btn)return;if(btn.hasAttribute('data-album'))return openAlbum(book().rows[btn.dataset.album].v);let i=Number(btn.dataset.edit??btn.dataset.del),r=book().rows[i];if(btn.hasAttribute('data-edit')){editing=i;for(let k of ['v','n','s','p','q'])f[k].value=r[k];f.mode.value=r.mode??(r.t===0?'zero':r.t===Math.round(supply(r)/10)?'auto':'manual');f.tax.value=r.t;$('cancel').hidden=false;$('formtitle').textContent='품목 수정';$('submit').textContent='수정 저장';calc();f.n.focus()}else if(confirm(r.n+' 품목을 삭제할까요?')){book().rows.splice(i,1);clearForm();save();draw()}};
@@ -86,7 +86,7 @@ const original={names:["1. 안전 · 보건관리자 임금 등","2. 안전시�
 const fields=['건설업체명','공사명','소재지','대표자','공사금액','공사기간','발주자','누계공정률','계상된 안전관리비','서명란'];
 const clone=x=>JSON.parse(JSON.stringify(x)),cats=original.names;
 let tab=3,editExtra=null;
-const nav=document.createElement('nav');nav.id='topnav';nav.innerHTML='<button class="activeTab" data-main="0">지출</button><button data-main="1">사용총괄표</button>';
+const nav=document.createElement('nav');nav.id='topnav';nav.innerHTML='<button class="activeTab" data-main="0">지출</button><button data-main="1">사용총괄표</button><button data-main="2">실행예산편성</button>';
 document.querySelector('main').prepend(nav);
 const section=document.createElement('section');section.id='report';section.innerHTML='<h1>사용총괄표</h1><div class="bar sheetbar"><div class="actions" id="formsNav"></div><button id="printForm">현재 별지 인쇄</button></div><div class="card" id="formBody"></div>';
 $('expense').after(section);
@@ -211,7 +211,7 @@ function paintReport(){
  refreshPrint()
 }
 function refreshPrint(){syncOriginal()}
-nav.onclick=e=>{if(!e.target.hasAttribute('data-main'))return;const on=e.target.dataset.main==='1';document.body.classList.toggle('reports',on);for(const btn of nav.children)btn.classList.toggle('activeTab',btn===e.target);editExtra=null;paintReport()};
+nav.onclick=e=>{if(!e.target.hasAttribute('data-main'))return;const on=e.target.dataset.main==='1';document.body.classList.toggle('budgetMode',e.target.dataset.main==='2');document.body.classList.toggle('reports',on);for(const btn of nav.children)btn.classList.toggle('activeTab',btn===e.target);editExtra=null;paintReport()};
 $('formsNav').onclick=e=>{if(e.target.dataset.sheet){tab=+e.target.dataset.sheet;editExtra=null;paintReport()}};
 $('formBody').onclick=e=>{const t=e.target,d=initReport();if(t.id==='copyAmounts'){const rs=details();if(rs.some(r=>!r.cat)){alert('별지 3호에서 미분류 지출의 항목을 먼저 선택하세요.');return}if(!confirm('별지 '+tab+'호의 금월 금액 9개를 별지 3호의 소계로 교체할까요?'))return;
  const sums=reportTotals(rs);d[tab===1?'one':'two'].forEach((r,i)=>r[2]=sums[i]);save();paintReport()}
@@ -396,7 +396,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('closeSheet').clic
 const pageRule=document.createElement('style');document.head.append(pageRule);
 nav.addEventListener('click',()=>{pageRule.textContent=document.body.classList.contains('reports')?'@page{size:A4 portrait;margin:0}':''});
 if(location.hash==='#summary'){tab=1;nav.querySelector('[data-main="1"]').click()}
-nav.addEventListener('click',()=>history.replaceState(null,'',document.body.classList.contains('reports')?'#summary':'#expense'))
+nav.addEventListener('click',()=>history.replaceState(null,'',document.body.classList.contains('reports')?'#summary':document.body.classList.contains('budgetMode')?'#budget':'#expense'))
 
 </script>
 <style media="screen">
@@ -511,4 +511,4 @@ $('importHint').style.marginBottom='0'
 document.addEventListener('click',e=>{if(!dataMenu.contains(e.target)||e.target.closest('button'))dataMenu.open=false})
 dataMenu.addEventListener('keydown',e=>{if(e.key==='Escape')dataMenu.open=false})
 </script>
-<script src="paste.js?v=guide2"></script><script src="folder.js?v=1"></script></html>
+<link rel="stylesheet" href="budget.css?v=1"><script src="budget.js?v=1"></script><script src="paste.js?v=guide2"></script><script src="folder.js?v=1"></script></html>
