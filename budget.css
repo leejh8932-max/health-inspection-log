@@ -40,3 +40,13 @@
  body.budgetMode #paper,body.budgetMode #reportPrint,#budgetPaper .tools{display:none!important}
  body.budgetMode #budgetPaper{display:block;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+#budget .fxHint{background:#eef8f6;border-radius:8px;padding:12px 14px;line-height:1.7;margin:14px 0}
+#budget .fxHint b,#budget .fxHint code{color:#08695f}
+#budget .futureCell{background:#f6fbfa}
+#budget .futureCell>div{position:relative}
+#budget .futureCell input[data-field=future],#budget .futureCell select{width:168px;font-variant-numeric:tabular-nums}
+#budget .futureCell input[data-field=future]:not(:read-only){border-color:#88c6bc;color:#075f57;font-weight:600;background:white}
+#budget .futureCell output{display:none}
+#budget .futureCell input[data-field=future]:not(:read-only):focus{position:relative;z-index:3;width:340px;margin-left:-172px;text-align:left;outline:2px solid #08786d}
+#budget .futureCell input:focus:not(:read-only)+output{display:block;position:absolute;right:-2px;top:100%;width:344px;padding:7px 12px;z-index:4;color:white;background:#08695f;border-radius:0 0 7px 7px;font-weight:600}
+#budget .futureCell input:focus+output.warn{background:#963f20}

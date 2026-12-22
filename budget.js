@@ -66,7 +66,7 @@ function refresh(){
  render()
 }
 function numeric(i,k,n,ro=false){
- return `<input aria-label="${label(i)} ${({budget:'실행금액',opening:'전월 누계',override:'발생금액 A',future:'예상금액 B',contract:'계약금액'})[k]}" data-i="${i}" data-field="${k}" value="${fmt(n)}" ${ro?'readonly tabindex="-1"':''} class="${k==='override'&&plan.rows[i].override!==null?'manual':''}">`
+ return `<input aria-label="${label(i)} ${({budget:'실행금액',opening:'전월 누계',override:'발생금액 A',future:'예상금액 B',contract:'계약금액'})[k]}" ${k==='future'&&!ro?'title="'+esc(plan.rows[i].formula||'')+'"':''} data-i="${i}" data-field="${k}" value="${fmt(n)}" ${ro?'readonly tabindex="-1"':''} class="${k==='override'&&plan.rows[i].override!==null?'manual':''}">`
 }
 function hasEight(c){return plan.eight||plan.rows[7].note.trim()||Object.values(c.rows[7]).some(Boolean)}
 function showRows(c){return names.map((_,i)=>i).filter(i=>i!==7||hasEight(c))}
@@ -81,7 +81,7 @@ function render(target=panel){
   <td>${numeric(i,'budget',r.budget,locked)}<small>${pct(r.budget,t.budget)}</small></td>
   <td>${fmt(x.current)}<small>전월 ${fmt(r.opening)}</small></td>
   <td>${numeric(i,'override',x.a)}<small>${r.override===null?'자동':`<button data-auto="${i}">자동 복귀</button> ${fmt(x.auto)}`}</small></td>
-  <td>${numeric(i,'future',x.future,r.rule!=='direct')}<small><select aria-label="${label(i)} 예상액 계산" data-rule="${i}">${[['direct','직접 입력'],['remain','실행금액 − A'],['contract','계약금액 − A']].map(([k,n])=>`<option value="${k}" ${r.rule===k?'selected':''}>${n}</option>`).join('')}</select></small>${r.rule==='contract'?numeric(i,'contract',r.contract):''}</td>
+  <td class="futureCell"><div>${numeric(i,'future',x.future,r.rule!=='direct')}<output aria-live="polite"></output></div><small><select aria-label="${label(i)} 예상액 계산" data-rule="${i}">${[['direct','직접 입력 · 수식'],['remain','실행금액 − A'],['contract','계약금액 − A']].map(([k,n])=>`<option value="${k}" ${r.rule===k?'selected':''}>${n}</option>`).join('')}</select></small>${r.rule==='contract'?numeric(i,'contract',r.contract):''}</td>
   <td class="${x.diff>0?'warn':''}">${fmt(x.h)}<small>집행률 ${pct(x.h,x.budget)}</small></td><td class="${x.diff>0?'warn':''}">${fmt(x.diff)}<small>${pct(x.diff,x.budget)}</small></td>
   <td class="noteBox"><textarea aria-label="${label(i)} 비고" data-noteidx="${i}">${esc(r.note)}</textarea></td></tr>`
  }).join('')
@@ -106,6 +106,7 @@ function render(target=panel){
  ${t.a!==t.auto?`<p class="warn">수동 보정 차이 ${fmt(t.a-t.auto)}원 · 자동 누계 ${fmt(t.auto)}원</p>`:''}
  </div><details id="planCheck" ${detailOpen?'open':''}><summary>금월 배정 내역 확인 · ${c.lines.length}건 / ${fmt(t.current)}원</summary>
  <div class="wrap breakdown"><table><tr><th>구분</th><th>업체</th><th>내역</th><th>공급가액</th><th>배정 항목</th></tr>${c.lines.map(({item:r,i})=>`<tr><td>${esc(r.kind)}</td><td>${esc(r.v)}</td><td>${esc(r.n)}</td><td>${fmt(supply(r))}</td><td>${label(i)}</td></tr>`).join('')}</table></div></details>
+ <p class="fxHint"><b>ƒx　이후 예상액 B</b>　직접 입력에서 <code>=(120,000 + 30,000) × 4</code> 처럼 입력하세요. Enter로 적용하면 원 단위로 반올림됩니다. 다시 클릭하면 수식을 편집할 수 있습니다.</p>
  <div class="wrap mainGrid"><table><thead><tr>${['사용항목','실행금액 / 비율','금월 사용액','누계 발생액 A','이후 예상액 B','합계 A+B','차액','비고 · 산출근거'].map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
  <tbody>${html}<tr class="total"><td>합계</td>${['budget','current','a','future','h','diff'].map(k=>'<td>'+fmt(t[k])+'</td>').join('')}<td></td></tr></tbody></table></div></section>`
  target.querySelector('.mainGrid').scrollLeft=keep
@@ -115,8 +116,69 @@ function amount(s){
  if(text&&!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(text))return NaN
  return Number(text.replaceAll(',',''))
 }
+// Keep fractions exact until the final rounding to won.
+function evaluateB(source){
+ const s=source.trim().replace(/^=/,'').replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/−/g,'-')
+ if(!source.trim())return 0
+ if(s.length>512)throw Error('수식이 너무 깁니다')
+ let i=0
+ function peek(){while(/\s/.test(s.charAt(i)))i++;return s[i]}
+ function factor(){
+  const c=peek()
+  if(c==='-'||c==='+'){i++;const [n,d]=factor();return [c==='-'?-n:n,d]}
+  if(c==='('){
+   i++
+   const v=add()
+   if(peek()!==')')throw Error('괄호를 닫아 주세요')
+   i++;return v
+  }
+  const token=/^(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)/.exec(s.slice(i))?.[0]
+  if(!token)throw Error('숫자를 입력하세요')
+  i+=token.length
+  return [BigInt(token.replace(/[,.]/g,'')),10n**BigInt(token.split('.')[1]?.length||0)]
+ }
+ function product(){
+  let [a,b]=factor()
+  while(peek()==='*'||peek()==='/'){
+   const op=s[i++],[c,d]=factor()
+   if(op==='/'&&!c)throw Error('0으로 나눌 수 없습니다')
+   a*=op==='*'?c:d;b*=op==='*'?d:c
+  }
+  return [a,b]
+ }
+ function add(){
+  let [a,b]=product()
+  while(peek()==='+'||peek()==='-'){
+   const op=s[i++],[c,d]=product()
+   a=a*d+(op==='+'?c:-c)*b;b*=d
+  }
+  return [a,b]
+ }
+ const [a,b]=add()
+ if(peek()!==undefined)throw Error('수식을 확인하세요')
+ const abs=n=>n<0n?-n:n
+ const result=Number((abs(a)*2n+abs(b))/(2n*abs(b)))*(a*b<0n?-1:1)
+ if(!safe(result))throw Error('금액이 너무 큽니다')
+ return result
+}
+const isB=x=>x.dataset.field==='future'&&!x.readOnly
+panel.addEventListener("focusin",({target:x})=>{
+ if(!isB(x))return
+ const r=plan.rows[x.dataset.i]
+ x.value=r.formula||String(r.future)
+ x.nextElementSibling.textContent='= '+fmt(r.future)+'원'
+ x.select()
+})
+panel.addEventListener("focusout",({target:x})=>{
+ if(isB(x))x.value=fmt(plan.rows[x.dataset.i].future)
+})
 panel.oninput=e=>{
  const x=e.target
+ if(isB(x)){
+  const out=x.nextElementSibling
+  try{out.textContent='= '+fmt(evaluateB(x.value))+'원';out.className=''}
+  catch(err){out.textContent=err.message;out.className='warn'}
+ }
  if(x.dataset.noteidx!==undefined){plan.rows[x.dataset.noteidx].note=x.value;persist()}
  if(x.dataset.prop){plan[x.dataset.prop]=x.value;persist()}
 }
@@ -124,7 +186,20 @@ panel.onchange=e=>{
  const x=e.target,d=x.dataset
  if(d.field||x.id==='planVendor'){
   if(d.field){
-  const n=amount(x.value)
+  let n
+  if(isB(x)){
+   const row=plan.rows[d.i]
+   try{n=evaluateB(x.value)}
+   catch(err){
+    alert(err.message+'. 이전 금액을 유지합니다.')
+    x.value=fmt(row.future)
+    x.nextElementSibling.className=''
+    x.nextElementSibling.textContent='= '+x.value+'원'
+    return
+   }
+   row.formula=x.value.trim()
+   x.title=row.formula
+  }else n=amount(x.value)
   if(!safe(n)){alert('원 단위 정수로 입력하세요.');render();return}
   plan.rows[d.i][d.field]=n
   x.value=fmt(n)
@@ -151,6 +226,7 @@ panel.onchange=e=>{
    cell.querySelectorAll('input').forEach(field=>{
     const editor=old.querySelector('[data-field="'+field.dataset.field+'"]')
     editor.value=field.value
+    editor.title=field.title
     editor.className=field.className
    })
    const small=cell.querySelector('small')
