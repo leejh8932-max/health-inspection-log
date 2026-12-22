@@ -45,9 +45,29 @@ aside #printDays{justify-content:center;border:1px solid #497084;color:#c5f6eb}
 #batch output{font-weight:600;color:#17665a}
 #batch button:disabled{opacity:.45;cursor:default}
 </style>
-<aside><a href="./" style="color:#93e4d4;text-decoration:none;margin:0 6px 13px;display:inline-block">← 안전보건관리업무</a><strong><i data-i="shield"></i>보건점검일지</strong><button class=green onclick="newDay()">＋　새 일지 작성</button><button id="printDays" onclick="selectPrintDays()"><i data-i="print"></i>여러 날짜 인쇄</button><small>일지 기록</small><div id=list></div><button onclick="backup()"><i data-i="down"></i>데이터 백업</button><button onclick="restore.click()"><i data-i="up"></i>백업 불러오기</button><input hidden id=restore type=file accept=".json"><button onclick="settings()"><i data-i="set"></i>현장 설정</button></aside>
-<main><header><div><h1>보건점검일지</h1><small id=site></small></div><div class=row><small id=statusText></small><button onclick="preview()"><i data-i="print"></i>인쇄 미리보기</button><button class=green onclick="save(true)"><i data-i="save"></i>저장</button></div></header>
-<section><div class="row spread"><div class=row><input type=date id=date aria-label="작성일" onchange="openDay(this.value)"><b id=weekday></b></div><div class=fields><label>사무직<input id=a type=number min=0>명</label><label>기술자<input id=b type=number min=0>명</label><label>금일 재해<input id=c type=number min=0>건</label></div></div><div class=metrics id=metrics></div></section>
-<article><nav><button id=tab0 onclick="render(0)"><i data-i="clip"></i>점검 및 조치결과</button><button id=tab1 onclick="render(1)"><i data-i="pic"></i>사진대지</button></nav><div id=content></div></article>
-<div class="row spread bar"><small>이 브라우저에 자동 저장됩니다. 정기적으로 데이터를 백업하세요.</small><button onclick="removeDay()">일지 삭제</button></div></main>
-<dialog id=batch aria-label="여러 날짜 인쇄"></dialog><dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=range1"></script><script src="folder.js?v=1"></script></html>
+<link rel="stylesheet" href="journal.css?v=1" media="screen">
+<div class="mast"><a href="./" class="brand" title="안전보건관리업무 홈"><svg viewBox="0 0 24 24"><path d="M12 2L3 6V13Q4 19 12 22Q20 19 21 13V6ZM12 7V16M8 11H16"/></svg>안전보건관리</a><nav><button id=tab0 onclick="render(0)"><i data-i="clip"></i>점검 및 조치결과</button><button id=tab1 onclick="render(1)"><i data-i="pic"></i>사진대지</button></nav><small id=site></small>
+<details id=manage><summary>자료 관리</summary><div id=manageBody>
+<div class=row><button onclick="backup()"><i data-i="down"></i>데이터 백업</button><button onclick="restore.click()"><i data-i="up"></i>백업 불러오기</button><input hidden id=restore type=file accept=".json"><button onclick="settings()"><i data-i="set"></i>현장 설정</button></div></div></details></div>
+<div class=workspace>
+<aside><div class="row spread"><h2 id=monthLabel></h2><div class=row><button aria-label="이전 달" onclick="shiftPage(-1)">‹</button><button aria-label="다음 달" onclick="shiftPage(1)">›</button></div></div>
+<div id=calendar></div><div class="row spread"><small>●　작성한 일지</small><button onclick="showSelected()">선택일 보기</button></div>
+<details class=history open><summary>최근 일지</summary><div id=list></div></details></aside>
+<main><header><div class=row><h1>보건점검일지</h1><input type=date id=date aria-label="작성일" onchange="openDay(this.value)"><b id=weekday></b></div><div class=row><button onclick="newDay()">＋ 새 일지</button><button id="printDays" onclick="selectPrintDays()"><i data-i="print"></i>기간 인쇄</button><button class=green onclick="preview()"><i data-i="print"></i>인쇄 미리보기</button></div></header>
+<section><div class="row spread"><div class=fields><label>사무직<input id=a type=number min=0>명</label><label>기술자<input id=b type=number min=0>명</label><label>금일 재해<input id=c type=number min=0>건</label></div><div class=row><small id=statusText></small><button onclick="save(true)"><i data-i="save"></i>저장</button></div></div><div class=metrics id=metrics></div></section>
+<article><div id=content></div></article>
+<div class="row spread bar"><small>이 브라우저에 자동 저장됩니다. 정기적으로 데이터를 백업하세요.</small><button onclick="removeDay()">일지 삭제</button></div></main></div>
+<dialog id=batch aria-label="여러 날짜 인쇄"></dialog><dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=calendar1"></script><script src="folder.js?v=1"></script><script>
+document.querySelector('.history').open=innerWidth>950
+const manageBox=document.querySelector('#manage'),folder=document.querySelector('#folderPanel')
+document.querySelector('#manageBody').append(folder)
+document.addEventListener('click',e=>{if(!manageBox.contains(e.target))manageBox.open=false})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')manageBox.open=false})
+function folderWarning(){
+ const warn=!folder.querySelector('#diskAuth').hidden||folder.querySelector('output').style.color==='rgb(174, 53, 27)'
+ manageBox.querySelector('summary').textContent=warn?'폴더 저장 확인':'자료 관리'
+ manageBox.classList.toggle('warning',warn)
+}
+new MutationObserver(folderWarning).observe(folder,{attributes:true,subtree:true,childList:true})
+folderWarning()
+</script></html>

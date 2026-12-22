@@ -7,19 +7,45 @@ req.onupgradeneeded=()=>req.result.createObjectStore('data')
 req.onerror=()=>alert('브라우저 저장소를 열 수 없습니다.')
 req.onsuccess=()=>{db=req.result;let r=db.transaction('data').objectStore('data').get('all');r.onsuccess=()=>{state=r.result||state;openDay(days()[0]||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}))}}
 function save(explicit=false){
+ const newRecord=!state.logs[key]
  state.logs[key]=v
- persist(explicit)
+ persist(explicit,newRecord)
 }
-function persist(explicit){
+function persist(explicit,updateHistory=true){
  let tx=db.transaction('data','readwrite');tx.objectStore('data').put(state,'all');tx.addEventListener('complete',()=>window.folderSave?.('health'))
  statusText.textContent='저장 중'
  tx.oncomplete=()=>statusText.textContent=explicit?'✓ 저장 완료':'✓ 자동 저장됨'
  tx.onabort=()=>alert('저장 실패. 데이터를 백업하고 저장 공간을 확인하세요.')
- historyList()
+ if(updateHistory)historyList()
 }
-function historyList(){list.innerHTML=days().map(k=>'<button class="'+(key===k?'active':'')+'" onclick="openDay(this.dataset.k)" data-k="'+esc(k)+'">'+icon('cal')+k.replaceAll('-','.')+'<span>'+dayName(k)[0]+'</span></button>').join('')}
+let calendarPage='',missingOnly=false
+function showSelected(){calendarPage=key.slice(0,7);drawCalendar()}
+function shiftPage(step){
+ const d=new Date(calendarPage+'-01T00:00:00Z')
+ d.setUTCMonth(d.getUTCMonth()+step)
+ if(d.getUTCFullYear()<1||d.getUTCFullYear()>9999)return
+ calendarPage=d.toISOString().slice(0,7)
+ drawCalendar()
+}
+function drawCalendar(){
+ const first=new Date(calendarPage+'-01T00:00:00Z')
+ const start=first.getUTCDay()
+ first.setUTCMonth(first.getUTCMonth()+1,0)
+ monthLabel.textContent=first.getUTCFullYear()+'년 '+(first.getUTCMonth()+1)+'월'
+ let html=Array.from('일월화수목금토',s=>'<span>'+s+'</span>').join('')
+ for(let n=1;n<=first.getUTCDate();n++){
+  const k=calendarPage+'-'+String(n).padStart(2,'0'),marked=!!state.logs[k]
+  html+='<button style="grid-column:'+((start+n-1)%7+1)+'" aria-label="'+k+(marked?' 작성됨':'')+'" aria-pressed="'+(k===key)+'" class="'+(marked?'marked':'')+'" onclick="openDay(\''+k+'\')">'+n+'</button>'
+ }
+ calendar.innerHTML=html
+}
+function historyList(){
+ if(!calendarPage)showSelected()
+ else drawCalendar()
+ list.innerHTML=days().map(k=>'<button class="'+(key===k?'active':'')+'" onclick="openDay(this.dataset.k)" data-k="'+esc(k)+'">'+icon('cal')+k.replaceAll('-','.')+'<span>'+dayName(k)[0]+'</span></button>').join('')}
 function openDay(k){
  if(!k){date.value=key;return}
+ calendarPage=k.slice(0,7);missingOnly=false
  date.value=key=k;weekday.textContent=dayName(k)
  v=state.logs[k]||{a:0,b:0,c:0,r:labels.map(()=>''),n:'',p:Array.from({length:4},()=>Array(6).fill(''))}
  statusText.textContent=state.logs[k]?'✓ 저장됨':'새 일지'
@@ -46,7 +72,11 @@ const groups={0:['개인보호구',1],1:['건강관리',4],5:['유해화학 물�
 function render(t){
  tab=t;tab0.className=t?'':'on';tab1.className=t?'on':''
  if(t){for(const row of v.p)if(row[6]===undefined)row[6]=isGood(row)?"good":"pair";renderPhotos();return}
- content.innerHTML='<div class="row spread bar"><div>작성 완료　<b id=count></b> / 23</div><div class=row><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><thead><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr></thead><tbody>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</tbody></table><div class=bar><div class="row spread"><label for="notes">기타 사항</label><div class="row"><button onclick="addNote(this.textContent)">보건관리자 공석</button><button onclick="addNote(this.textContent)">현장 휴무</button></div></div><br><textarea id="notes" rows="3" oninput="v.n=this.value;syncHoliday();save()">'+esc(v.n)+'</textarea></div>';progress();syncHoliday()
+ content.innerHTML='<div class="row spread bar"><div><h2>점검 및 조치결과</h2> <b id=count></b> / 23 <progress max=23 id=completion></progress></div><div class=row><button id=missing onclick="missingOnly=!missingOnly;progress()">미작성만 보기</button><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><thead><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr></thead><tbody>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" onblur="if(missingOnly)setTimeout(()=>{if(!tab)progress()},100)" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</tbody></table><div class=bar><div class="row spread"><label for="notes">기타 사항</label><div class="row"><button onclick="addNote(this.textContent)">보건관리자 공석</button><button onclick="addNote(this.textContent)">현장 휴무</button></div></div><br><textarea id="notes" rows="3" oninput="v.n=this.value;syncHoliday();save()">'+esc(v.n)+'</textarea></div>'
+ const notesBar=content.lastElementChild
+ notesBar.classList.add('notesBar')
+ content.querySelector('table').before(notesBar)
+ progress();syncHoliday()
 }
 function hasResultDiagonal(v){
  return (v.n||'').split('\n').some(line=>['현장 휴무','보건관리자 공석'].includes(line.trim()))
@@ -57,6 +87,8 @@ function holidayLine(style){
 function syncHoliday(){
  const table=content.querySelector('table'),closed=hasResultDiagonal(v)
  if(table.classList.contains('holiday')===closed)return
+ if(closed)missingOnly=false
+ progress()
  table.classList.toggle('holiday',closed)
  const bar=content.querySelector('.bar')
  bar.querySelectorAll('button').forEach(button=>button.disabled=closed)
@@ -80,7 +112,28 @@ function addNote(phrase){
  syncHoliday()
  save()
 }
-function progress(){count.textContent=v.r.filter(s=>s.trim()).length}
+function progress(){
+ const done=v.r.filter(s=>s.trim()).length
+ count.textContent=done
+ completion.value=done
+ missing.textContent=missingOnly?'전체 보기':'미작성만 보기'
+ missing.classList.toggle('selected',missingOnly)
+ const table=content.querySelector('table')
+ let group
+ Array.from(table.tBodies[0].rows).forEach((row,i)=>{
+  if(groups[i])group=groups[i][0]
+  row.hidden=missingOnly&&!!v.r[i].trim()&&!row.contains(document.activeElement)
+  if(missingOnly&&!row.querySelector('.category')){
+   const cell=row.insertCell(0);cell.className='category';cell.textContent=group
+  }
+  if(!missingOnly)row.querySelector('.category')?.remove()
+ })
+ table.classList.toggle('filtered',missingOnly)
+ const empty=content.querySelector('.allDone')
+ const complete=missingOnly&&done===labels.length&&!table.contains(document.activeElement)
+ if(complete&&!empty)table.insertAdjacentHTML('afterend','<div class="bar allDone">모든 항목을 작성했습니다.</div>')
+ if(!complete)empty?.remove()
+}
 function isGood(row){
  return row[6]===undefined ? !!row[4]?.endsWith('상태 양호')&&!row[5]&&!row[1] : row[6]==='good'
 }

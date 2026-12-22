@@ -1,22 +1,27 @@
 <!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>안전보건관리업무</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;letter-spacing:-.035em;background:#f3f7fa;color:#142b43}
-header{background:#13283d;color:white;padding:40px 0 112px}
-main,section{width:min(1040px,90%);margin:auto}
-section div{display:flex;align-items:center;gap:12px;color:#a9e8dd}
-svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
-h1{font-size:clamp(30px,5vw,46px);margin:34px 0 4px}
-main{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;margin-top:-68px;padding-bottom:48px}
-a{border-radius:16px;padding:28px;background:white;color:inherit;text-decoration:none;box-shadow:0 6px 28px #142b430c;border:1px solid #dae5ec;display:flex;flex-direction:column;align-items:flex-start}
-a[href]:hover{border-color:#058675;box-shadow:0 8px 20px #142b4315}
-a svg{color:#007d70;background:#e1f6f2;border-radius:14px;padding:12px;width:56px;height:56px;margin-bottom:30px}
-small,p{color:#596f82}h2{margin:3px 0;font-size:24px}p{margin:6px 0 30px;word-break:keep-all;font-size:15px}
-b{margin-top:auto;color:#007d70}a:not([href]) b{color:#74869a}
-@media(max-width:780px){main{grid-template-columns:1fr;gap:12px}a{padding:20px}a svg{margin-bottom:12px}p{margin-bottom:12px}}
+body{background:#f3f6f9;color:#192f46;font:14px/1.55 "Malgun Gothic",Arial,sans-serif}
+header{background:white;border-bottom:1px solid #dce4ea}
+header section,main,body>section{width:min(1040px,92%);margin:auto}
+header section,header div,main a:first-child,main a{display:flex;align-items:center;gap:10px}
+header section{height:68px;justify-content:space-between}
+header div{font-size:18px;font-weight:bold}
+time,small,p{color:#60758a}
+svg{width:29px;height:32px;fill:none;stroke:#009b86;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+h1{font-size:25px;margin:36px 0 18px;letter-spacing:-1px}
+main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-bottom:22px}
+main a,main a:first-child{flex-direction:column;align-items:flex-start;gap:0;border-radius:13px;padding:26px;background:white;color:inherit;text-decoration:none;border:1px solid #dce4ec;transition:border-color .15s,box-shadow .15s}
+main a[href]:hover,main a[href]:focus-visible{border-color:#058675;box-shadow:0 7px 20px #142b4310}
+main a svg{stroke:#007d70;background:#e4f6f2;border-radius:11px;padding:11px;width:50px;height:50px;margin-bottom:20px}
+small{font-size:13px}h2{margin:4px 0;font-size:22px}p{margin:5px 0 24px;word-break:keep-all}
+b{margin-top:auto;color:#007e70;border-top:1px solid #e4ebf1;width:100%;padding-top:17px}
+body #folderPanel.home{width:min(1040px,92%);border-color:#dce4ec;border-radius:13px;color:#192f46;padding:18px 22px}
+@media(max-width:740px){main{grid-template-columns:1fr;gap:12px}header div{font-size:16px}time{font-size:12px}h1{margin:18px 0 12px;font-size:21px}main a,main a:first-child{padding:18px}main a svg{margin-bottom:10px}p{margin-bottom:12px}}
 </style>
-<header><section><div><svg viewBox="0 0 24 24"><path d="M12 2L3 5v7q0 6 9 10 9-4 9-10V5Z M8 11l3 3 5-5"/></svg><time></time></div><h1>안전보건관리업무</h1></section></header>
+<header><section><div><svg viewBox="0 0 24 24"><path d="M12 2L3 6V13Q4 19 12 22Q20 19 21 13V6ZM12 7V16M8 11H16"/></svg>안전보건관리</div><time></time></section></header><section><h1>현장 업무</h1></section>
 <main>
 <a href="health.html"><svg viewBox="0 0 24 24"><path d="M9 4H5v18h14V4h-4M9 2h6v5H9ZM8 13l3 3 5-6"/></svg><small>현장 보건관리</small><h2>보건점검일지</h2><p>일자별 점검 결과와 사진대지를 작성하고 인쇄합니다.</p><b>일지 열기 →</b></a>
-<a id="summary" href="ledger.html#summary"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3ZM3 9h18M3 15h18M10 9v12"/></svg><small>현장 관리비</small><h2>산업안전보건관리비</h2><p>사용총괄표를 확인하고 지출 내역을 등록·조회합니다.</p><b>관리비 열기 →</b></a>
+<a id="summary" href="ledger.html#summary"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3ZM3 9h18M3 15h18M10 9v12"/></svg><small>현장 관리비</small><h2>산업안전보건관리비</h2><p>지출 내역을 등록하고 사용총괄표와 실행예산을 작성합니다.</p><b>관리비 열기 →</b></a>
 </main>
 <script>document.querySelector('time').textContent=new Date().toLocaleDateString('ko-KR',{dateStyle:'full',timeZone:'Asia/Seoul'})</script><script src="folder.js?v=bulk1"></script></html>

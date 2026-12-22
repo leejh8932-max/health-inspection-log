@@ -1,0 +1,90 @@
+body{background:#f3f6f9;color:#192f46;font:14px/1.5 "Malgun Gothic",Arial,sans-serif}
+.mast,.brand,.workspace{display:flex;align-items:center}
+.mast{background:white;border-bottom:1px solid #dce4ea;padding:0 max(4vw,calc((100vw - 1520px)/2));gap:22px;flex-wrap:wrap}
+.brand{font-size:18px;color:inherit;font-weight:bold;text-decoration:none;gap:9px}
+.brand svg{width:29px;height:32px;color:#009b86}
+.mast nav{border:none;gap:22px;padding:0 12px}
+.mast nav button{font-size:14px;height:68px}
+#site{margin-left:auto;max-width:30vw;overflow-wrap:anywhere}
+#manage{position:relative}
+#manage summary{padding:8px 13px;cursor:pointer;border:1px solid #dae3ea;border-radius:7px;color:#344e65;font-weight:bold}
+#manage.warning summary{color:#a34118;background:#fff6eb}
+#manageBody{position:absolute;right:0;top:calc(100% + 8px);width:min(550px,92vw);background:white;z-index:12;box-shadow:0 10px 32px #13283d22;border:1px solid #dae3ea;border-radius:12px;padding:16px;max-height:75vh;overflow:auto}
+#manageBody .row,.workspace .row{flex-wrap:wrap}
+#manageBody #folderPanel{margin-bottom:0}
+.workspace{display:grid;grid-template-columns:276px minmax(0,1fr);align-items:start;width:min(92%,1520px);margin:24px auto;gap:20px}
+main{padding:0;margin:0;min-width:0}
+.workspace aside{position:sticky;top:14px;display:block;width:auto;background:white;border:1px solid #dce4ec;border-radius:13px;color:inherit;padding:18px;max-height:calc(100vh - 30px);overflow:auto}
+.workspace aside button{font-size:13px;justify-content:center;width:auto;padding:6px 10px;color:inherit}
+.workspace aside button:hover,.workspace aside button.active,#missing.selected{background:#e4f5f1;color:#00756a}
+.workspace aside small{color:#08776a;display:block;margin:0;font-size:12px}
+#calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:16px 0;text-align:center}
+#calendar span{font-size:12px;color:#667d90;margin-bottom:6px}
+#calendar span:first-child{color:#bc6054}
+#calendar button{padding:7px 0}
+#calendar .marked{color:#08776a;background:#eaf7f4}
+#calendar button[aria-pressed=true]{background:#007e70;color:white}
+.history{border-top:1px solid #e1e8ef;margin-top:16px}
+.history summary{font-size:15px;margin:12px 0 8px;font-weight:bold;cursor:pointer;color:inherit}
+#list{display:block;max-height:330px}
+#list button{width:100%;padding:10px 12px}
+#list:empty:after{content:'아직 저장한 일지가 없습니다.';color:#64778a;font-size:13px}
+.workspace button,#manageBody button{font-size:13px;padding:8px 12px}
+.workspace h1{font-size:24px;margin:0 6px 0 0}
+.workspace h2{font-size:17px}
+.workspace .green{background:#007f70}
+#date{padding:6px 10px;font-weight:bold}
+.workspace section,.workspace article{margin-top:16px}
+main>section{padding:0}
+main>section>.row{padding:14px 20px;border-bottom:1px solid #e5ebf0}
+.fields{margin:0;font-weight:bold}
+.fields input{padding:6px;background:#f7fdfa;border-color:#b7dcd7;color:#006d61}
+.metrics{margin:0;background:none;padding:12px;gap:10px}
+.metric{background:#f1f6fa;padding:12px 15px;border-radius:9px;border:0}
+.metric b{font:700 23px Arial;margin-top:7px}
+.metric:last-child{background:#116e67;color:white}
+.metric:last-child :is(small,svg){color:#d7fff5}
+#content>.bar{padding:14px 18px}
+#content>.bar:first-child>div:first-child:not([hidden]),.notesBar,.notesBar>.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#completion{width:78px;accent-color:#008575;height:9px}
+#content .notesBar{border-top:1px solid #e3ebf1;padding-top:12px}
+.notesBar br,.filtered td[rowspan]{display:none}
+.notesBar label{font-weight:bold}
+#notes{flex:1;min-width:180px;height:40px}
+#notes:focus{height:86px}
+#content td{font-size:14px;padding:7px 10px}
+#content td textarea{min-height:40px}
+#content td:focus-within{background:#e9f7f5}
+#content .category{text-align:center;background:#f6f9fb}
+#content .slot:has(.journalFrame){background:#a9bac9}
+@media(max-width:1200px){
+.workspace{grid-template-columns:238px minmax(0,1fr);gap:14px;width:96%}
+.workspace aside{padding:12px}
+.entry .photo{grid-template-columns:repeat(2,minmax(0,1fr))}
+.entry .photo>div:last-child{grid-column:1/-1}
+}
+@media(max-width:950px){
+.workspace{display:block;margin:12px auto;width:94%}
+.workspace aside{position:static;max-height:none;margin-bottom:14px}
+.history{margin-top:6px}.history summary{margin:8px 0 0;font-size:13px}
+#calendar{margin:6px 0}
+#calendar button{padding:4px}
+.mast{padding:10px 3%;gap:10px}
+.mast nav{order:3;width:100%;padding:0}
+.mast nav button{height:38px}
+#manage{margin-left:auto}
+#site{display:none}
+#content table{min-width:0}
+#content td{font-size:13px;overflow-wrap:anywhere;padding:5px}
+}
+@media(max-width:600px){
+.workspace .fields{gap:6px;font-size:12px}
+.fields input{width:45px;padding:5px 2px}
+.fields label{gap:3px}
+.metric{padding:9px}
+.metric b{font-size:18px}
+.workspace button{padding:7px;font-size:12px}
+#content td textarea{min-height:76px}
+#content>.bar,main>section>.row{padding:10px}
+#notes{flex-basis:100%}
+}
