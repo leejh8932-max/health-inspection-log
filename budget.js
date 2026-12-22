@@ -46,8 +46,21 @@ function calculate(p,b){
  const total=Object.fromEntries(Object.keys(rows[0]).map(k=>[k,sum(rows.map(r=>r[k]))]))
  return {rows,total,lines,pending}
 }
+// Freeze legacy automatic forecasts before changing the opening balance.
+function freezeForecasts(p,b){
+ if(!p.rows.some(r=>r.rule!=='direct'))return false
+ const values=calculate(p,b).rows
+ p.rows.forEach((r,i)=>{
+  if(r.rule==='direct')return
+  r.future=values[i].future
+  r.rule='direct'
+  delete r.formula
+ })
+ return true
+}
 function roll(old){
  const p=clone(old),a=calculate(old,state.books[prev]).rows
+ freezeForecasts(p,state.books[prev])
  p.rows.forEach((r,i)=>{r.opening=a[i].a;r.override=null})
  return p
 }
@@ -62,7 +75,7 @@ function refresh(){
  const existing=initReport().plan,old=state.books[prev]?.report?.plan
  if(existing&&!validPlan(existing)){panel.textContent='실행예산 자료 형식을 확인하세요. 기존 자료는 보존됩니다.';return}
  plan=existing||(validPlan(old)?roll(old):empty())
- if(!existing&&validPlan(old))persist()
+ if(freezeForecasts(plan,book())||(!existing&&validPlan(old)))persist()
  render()
 }
 function numeric(i,k,n,ro=false){
@@ -81,7 +94,7 @@ function render(target=panel){
   <td>${numeric(i,'budget',r.budget,locked)}<small>${pct(r.budget,t.budget)}</small></td>
   <td>${fmt(x.current)}<small>전월 ${fmt(r.opening)}</small></td>
   <td>${numeric(i,'override',x.a)}<small>${r.override===null?'자동':`<button data-auto="${i}">자동 복귀</button> ${fmt(x.auto)}`}</small></td>
-  <td class="futureCell"><div>${numeric(i,'future',x.future,r.rule!=='direct')}<output aria-live="polite"></output></div><small><select aria-label="${label(i)} 예상액 계산" data-rule="${i}">${[['direct','직접 입력 · 수식'],['remain','실행금액 − A'],['contract','계약금액 − A']].map(([k,n])=>`<option value="${k}" ${r.rule===k?'selected':''}>${n}</option>`).join('')}</select></small>${r.rule==='contract'?numeric(i,'contract',r.contract):''}</td>
+  <td class="futureCell"><div>${numeric(i,'future',x.future)}<output aria-live="polite"></output></div><small>직접 입력 · 수식 가능</small></td>
   <td class="${x.diff>0?'warn':''}">${fmt(x.h)}<small>집행률 ${pct(x.h,x.budget)}</small></td><td class="${x.diff>0?'warn':''}">${fmt(x.diff)}<small>${pct(x.diff,x.budget)}</small></td>
   <td class="noteBox"><textarea aria-label="${label(i)} 비고" data-noteidx="${i}">${esc(r.note)}</textarea></td></tr>`
  }).join('')
@@ -106,7 +119,7 @@ function render(target=panel){
  ${t.a!==t.auto?`<p class="warn">수동 보정 차이 ${fmt(t.a-t.auto)}원 · 자동 누계 ${fmt(t.auto)}원</p>`:''}
  </div><details id="planCheck" ${detailOpen?'open':''}><summary>금월 배정 내역 확인 · ${c.lines.length}건 / ${fmt(t.current)}원</summary>
  <div class="wrap breakdown"><table><tr><th>구분</th><th>업체</th><th>내역</th><th>공급가액</th><th>배정 항목</th></tr>${c.lines.map(({item:r,i})=>`<tr><td>${esc(r.kind)}</td><td>${esc(r.v)}</td><td>${esc(r.n)}</td><td>${fmt(supply(r))}</td><td>${label(i)}</td></tr>`).join('')}</table></div></details>
- <p class="fxHint"><b>ƒx　이후 예상액 B</b>　직접 입력에서 <code>=(120,000 + 30,000) × 4</code> 처럼 입력하세요. Enter로 적용하면 원 단위로 반올림됩니다. 다시 클릭하면 수식을 편집할 수 있습니다.</p>
+ <p class="fxHint"><b>ƒx　이후 예상액 B</b>　<code>=(120,000 + 30,000) × 4</code> 처럼 입력하세요. Enter로 적용하면 원 단위로 반올림됩니다. 다시 클릭하면 수식을 편집할 수 있습니다.</p>
  <div class="wrap mainGrid"><table><thead><tr>${['사용항목','실행금액 / 비율','금월 사용액','누계 발생액 A','이후 예상액 B','합계 A+B','차액','비고 · 산출근거'].map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
  <tbody>${html}<tr class="total"><td>합계</td>${['budget','current','a','future','h','diff'].map(k=>'<td>'+fmt(t[k])+'</td>').join('')}<td></td></tr></tbody></table></div></section>`
  target.querySelector('.mainGrid').scrollLeft=keep
@@ -230,7 +243,7 @@ panel.onchange=e=>{
     editor.className=field.className
    })
    const small=cell.querySelector('small')
-   if(small&&!small.querySelector('select'))old.querySelector('small').innerHTML=small.innerHTML
+   if(small)old.querySelector('small').innerHTML=small.innerHTML
   })
   if(x.id==='planVendor')panel.querySelector('#planCheck').replaceWith(staging.querySelector('#planCheck'))
   grid.scrollLeft=keep
@@ -238,8 +251,7 @@ panel.onchange=e=>{
   panel.querySelector('.messages').innerHTML=staging.querySelector('.messages').innerHTML
   return
  }
- if(d.rule!==undefined)plan.rows[d.rule].rule=x.value
- else if(x.id==='eightPlan')plan.eight=x.checked
+ if(x.id==='eightPlan')plan.eight=x.checked
  else if(x.id==='planX'){importExcel(x.files[0]);x.value='';return}
  else return
  persist();render()
@@ -323,7 +335,7 @@ async function importExcel(file){
    if(parseInt(cells['A'+row])!==i+1)throw Error()
    const [budget,override,future]=['C','E','G'].map(k=>Number(cells[k+row]))
    if(![budget,override,future].every(safe))throw Error()
-   Object.assign(next.rows[i],{budget,override,future,note:cells['L'+row]||'',rule:i===9?'contract':i===10?'remain':'direct',contract:i===9?override+future:0})
+   Object.assign(next.rows[i],{budget,override,future,note:cells['L'+row]||''})
   }
   const c=calculate(next,book())
   if(c.total.a!==Number(cells.E16)||c.total.h!==Number(cells.H16))throw Error()
