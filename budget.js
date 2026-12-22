@@ -27,11 +27,14 @@ function aggregate(b,p){
  const month=zeros(),lines=[],pending=[]
  for(const item of entries(b)){
   const special=p.vendor&&item.v.trim()===p.vendor.trim()
-  const i=special?9:item.kind==='협력사'?10:item.cat-1
+  const base=special?9:item.kind==='협력사'?10:item.cat-1
+  const target=item.budgetId&&p.moves?.[item.budgetId]
+  const manual=item.kind==='협력사'&&Number.isInteger(target)&&target>=0&&target<9
+  const i=manual?target:base
   if(!item.cat)pending.push(item)
   if(i<0||i>10)continue
   month[i]+=supply(item)
-  lines.push({item,i})
+  lines.push({item,i,base,manual})
  }
  return {month,lines,pending}
 }
@@ -60,6 +63,7 @@ function freezeForecasts(p,b){
 }
 function roll(old){
  const p=clone(old),a=calculate(old,state.books[prev]).rows
+ delete p.moves
  freezeForecasts(p,state.books[prev])
  p.rows.forEach((r,i)=>{r.opening=a[i].a;r.override=null})
  return p
@@ -83,6 +87,33 @@ function numeric(i,k,n,ro=false){
 }
 function hasEight(c){return plan.eight||plan.rows[7].note.trim()||Object.values(c.rows[7]).some(Boolean)}
 function showRows(c){return names.map((_,i)=>i).filter(i=>i!==7||hasEight(c))}
+function allocationRow({item:r,i,base,manual},index){
+ const options=names.slice(0,9).map((_,j)=>`<option value="${j}" ${manual&&i===j?'selected':''}>${label(j)}</option>`).join('')
+ const picker=r.kind==='협력사'?`<select data-move="${index}" aria-label="${esc(r.v)} ${esc(r.n)} 원청사 배정"><option value="">자동 배정</option>${options}</select>${manual?` <button data-reset-move="${index}">자동 복귀</button>`:''}`:'—'
+ return `<tr class="${manual?'reassigned':''}"><td>${esc(r.kind)}</td><td>${esc(r.v)}</td><td>${esc(r.date||'')}</td><td>${esc(r.n)}</td><td>${fmt(supply(r))}</td><td>${label(base)}</td><td>${picker}</td></tr>`
+}
+function moveItem(index,value){
+ const {item,i,base,manual}=aggregate(book(),plan).lines[index]
+ const dest=value===''?base:Number(value)
+ if(item.kind!=='협력사'||dest===i)return
+ const amount=supply(item)
+ const fixed=[i,dest].filter(j=>plan.rows[j].override!==null)
+ if(fixed.length&&!confirm(`${label(i)}에서 ${label(dest)}으로 ${fmt(amount)}원을 옮깁니다. 합계를 유지하기 위해 수동 고정된 ${fixed.map(j=>j+1).join(', ')}번의 누계 발생액 A도 조정합니다. 계속할까요?`)){
+  panel.querySelector('[data-move="'+index+'"]').value=manual?String(i):''
+  return
+ }
+ for(const j of fixed)plan.rows[j].override+=j===dest?amount:-amount
+ if(value==='')delete plan.moves[item.budgetId]
+ else{
+  item.budgetId||=crypto.randomUUID()
+  plan.moves||={}
+  plan.moves[item.budgetId]=dest
+ }
+ const box=panel.querySelector('.breakdown')
+ const {scrollTop,scrollLeft}=box
+ persist();render()
+ Object.assign(panel.querySelector('.breakdown'),{scrollTop,scrollLeft})
+}
 function render(target=panel){
  const c=calculate(plan,book()),t=c.total
  const old=state.books[prev]?.report?.plan
@@ -110,15 +141,16 @@ function render(target=panel){
  <p>금액이나 비고가 있는 8번은 항상 출력합니다. 엑셀 불러오기는 기존 실행예산편성 양식(.xlsx)의 첫 시트 전용입니다.</p></details>
  <section class="card"><div class="bar"><label>10번 안전시설물 업체<input list="planVendors" id="planVendor" value="${esc(plan.vendor)}" placeholder="업체 선택 또는 정확한 이름 입력"></label><datalist id="planVendors">${vendors.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
  <button id="useLock" aria-pressed="${locked}">실행금액 잠금 ${locked?'ON':'OFF'}</button></div>
- <p>지정 업체의 모든 당월 내역은 10번에만, 나머지 협력사는 11번에만 반영합니다. 원청 지출과 인건비는 별지 3호 분류별로 집계합니다. (공급가액 기준)</p>
+ <p>기본 배정은 지정 업체 10번, 나머지 협력사 11번입니다. 원청 지출과 인건비는 별지 3호 분류별로 집계합니다. (공급가액 기준)</p>
  <p>발생금액 A = 전월 누계 + 금월 사용액. 직접 수정한 A는 자동 복귀 전까지 고정됩니다. 차액 = 합계 − 실행금액.</p>
  <div class="messages">${!plan.vendor?'<p class="warn">10번 업체 미지정 · 해당 업체가 있으면 선택하세요.</p>':!vendors.includes(plan.vendor)?'<p class="warn">지정한 업체와 이름이 일치하는 당월 내역이 없습니다.</p>':''}
  ${stale?'<p class="warn">전월 누계와 기초 금액이 다릅니다. 현장정보에서 이월 내역을 확인하세요.</p>':''}
  ${!validPlan(old)?'<p>전월 실행예산이 없습니다. 처음 작성할 때 기초 누계를 입력하거나 기존 엑셀을 불러오세요.</p>':''}
  ${c.pending.length?`<p class="warn">별지 3호 미분류 ${c.pending.length}건 · 미분류 원청 지출은 합계에서 빠집니다. 인쇄 전 분류를 확인하세요.</p>`:''}
  ${t.a!==t.auto?`<p class="warn">수동 보정 차이 ${fmt(t.a-t.auto)}원 · 자동 누계 ${fmt(t.auto)}원</p>`:''}
- </div><details id="planCheck" ${detailOpen?'open':''}><summary>금월 배정 내역 확인 · ${c.lines.length}건 / ${fmt(t.current)}원</summary>
- <div class="wrap breakdown"><table><tr><th>구분</th><th>업체</th><th>내역</th><th>공급가액</th><th>배정 항목</th></tr>${c.lines.map(({item:r,i})=>`<tr><td>${esc(r.kind)}</td><td>${esc(r.v)}</td><td>${esc(r.n)}</td><td>${fmt(supply(r))}</td><td>${label(i)}</td></tr>`).join('')}</table></div></details>
+ </div><details id="planCheck" ${detailOpen?'open':''}><summary>금월 배정 내역 확인 · 원청사 변경 ${c.lines.filter(l=>l.manual).length}건 · ${c.lines.length}건 / ${fmt(t.current)}원</summary>
+ <p>협력사 품목을 원청사 사용분으로 처리하려면 1~9번 중 하나를 선택하세요. 해당 월 실행예산에서만 품목 전액이 이동하며 사용총괄표는 유지됩니다.</p>
+ <div class="wrap breakdown"><table><thead><tr><th>구분</th><th>업체</th><th>일자</th><th>내역</th><th>공급가액</th><th>기본 배정</th><th>원청사 배정</th></tr></thead><tbody>${c.lines.map(allocationRow).join('')}</tbody></table></div></details>
  <p class="fxHint"><b>ƒx　이후 예상액 B</b>　<code>=(120,000 + 30,000) × 4</code> 처럼 입력하세요. Enter로 적용하면 원 단위로 반올림됩니다. 다시 클릭하면 수식을 편집할 수 있습니다.</p>
  <div class="wrap mainGrid"><table><thead><tr>${['사용항목','실행금액 / 비율','금월 사용액','누계 발생액 A','이후 예상액 B','합계 A+B','차액','비고 · 산출근거'].map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
  <tbody>${html}<tr class="total"><td>합계</td>${['budget','current','a','future','h','diff'].map(k=>'<td>'+fmt(t[k])+'</td>').join('')}<td></td></tr></tbody></table></div></section>`
@@ -197,6 +229,7 @@ panel.oninput=e=>{
 }
 panel.onchange=e=>{
  const x=e.target,d=x.dataset
+ if(d.move!==undefined)return moveItem(d.move,x.value)
  if(d.field||x.id==='planVendor'){
   if(d.field){
   let n
@@ -259,6 +292,7 @@ panel.onchange=e=>{
 panel.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('input[data-field]'))e.target.blur()}
 panel.onclick=e=>{
  const x=e.target
+ if(x.dataset.resetMove!==undefined)return moveItem(x.dataset.resetMove,'')
  if(x.id==='loadX')return $('planX').click()
  if(x.id==='useLock'){locked=!locked;render();return}
  if(x.id==='showPlan')return previewBudget()
@@ -269,6 +303,7 @@ panel.onclick=e=>{
   if(!validPlan(old))return alert(prev+' 실행예산이 없습니다.')
   if(!confirm(prev+'의 현장정보, 지정 업체, 실행금액, 예상액 설정, 비고 및 누계를 다시 가져올까요? 이번 달 수동 보정은 유지됩니다.'))return
   const next=roll(old)
+  next.moves=plan.moves
   next.rows.forEach((r,i)=>r.override=plan.rows[i].override)
   plan=next;locked=true
  }else if(x.dataset.auto!==undefined)plan.rows[x.dataset.auto].override=null
@@ -327,6 +362,7 @@ async function importExcel(file){
   if(m!==state.month||!document.body.classList.contains('budgetMode'))return
   if(!cells.A1.includes('산업안전보건관리비')||!cells.A1.includes('예상 투입금액'))throw Error()
   const next=empty()
+  next.moves=plan.moves
   next.site=cells.A1.match(/\[(.*?)\]/)?.[1]||next.site
   next.period=cells.A2.replace(/^.*?[:：]/,'').replace(/\].*$/,'').trim()
   next.vendor=plan.vendor

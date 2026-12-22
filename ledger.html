@@ -224,7 +224,10 @@ $('formBody').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new For
   a.push(v)
   reportVendor=v.v
   reportKind=v.kind
- }else a[editExtra]=v
+ }else{
+  if(v.kind==='협력사'&&a[editExtra].budgetId)v.budgetId=a[editExtra].budgetId
+  a[editExtra]=v
+ }
  editExtra=null;save();paintReport()
  if(adding)$('extraForm').elements.n.focus()};
 $('formBody').addEventListener('focusin',e=>{
@@ -511,4 +514,4 @@ $('importHint').style.marginBottom='0'
 document.addEventListener('click',e=>{if(!dataMenu.contains(e.target)||e.target.closest('button'))dataMenu.open=false})
 dataMenu.addEventListener('keydown',e=>{if(e.key==='Escape')dataMenu.open=false})
 </script>
-<link rel="stylesheet" href="budget.css?v=2"><script src="budget.js?v=4"></script><script src="paste.js?v=guide2"></script><script src="folder.js?v=1"></script></html>
+<link rel="stylesheet" href="budget.css?v=3"><script src="budget.js?v=5"></script><script src="paste.js?v=guide2"></script><script src="folder.js?v=1"></script></html>
