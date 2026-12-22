@@ -386,6 +386,7 @@ function makePage(){
   y+=h
  }
  for(const x of [576,685])rect(x-.65,113,1.3,472,'black','none')
+ rect(xx[0],113,xx[11]-xx[0],y-113,'none','black',1.6)
  return out+'</svg>'
 }
 function previewBudget(){
