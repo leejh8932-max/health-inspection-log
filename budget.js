@@ -77,7 +77,7 @@ function refresh(){
  locked=true
  prev=previousMonth(state.month)
  const existing=initReport().plan,old=state.books[prev]?.report?.plan
- if(existing&&!validPlan(existing)){panel.textContent='실행예산 자료 형식을 확인하세요. 기존 자료는 보존됩니다.';return}
+ if(existing&&!validPlan(existing)){toolsBar.append(monthTools);panel.textContent='실행예산 자료 형식을 확인하세요. 기존 자료는 보존됩니다.';return}
  plan=existing||(validPlan(old)?roll(old):empty())
  if(freezeForecasts(plan,book())||(!existing&&validPlan(old)))persist()
  render()
@@ -130,30 +130,30 @@ function render(target=panel){
   <td class="noteBox"><textarea aria-label="${label(i)} 비고" data-noteidx="${i}">${esc(r.note)}</textarea></td></tr>`
  }).join('')
  const keep=panel.querySelector('.mainGrid')?.scrollLeft||0
- const settings=panel.querySelector('#planSettings')?.open??!initReport().plan
+ const settings=panel.querySelector('#planSettings')?.open??false
  const detailOpen=panel.querySelector('#planCheck')?.open
- target.innerHTML=`<div class="bar"><h1>실행예산편성</h1><div class="actions"><button id="loadX">기존 엑셀 불러오기</button><input hidden id="planX" type="file" accept=".xlsx"><button id="showPlan">양식 미리보기</button><button id="printPlan" class="primary">인쇄 / PDF 저장</button></div></div>
- <div class="stats">${[['실행예산',t.budget],['발생금액 A',t.a],['예상금액 B',t.future],['합계 A+B',t.h],['차액',t.diff]].map(([k,n])=>`<div><small>${k}</small><strong>${fmt(n)} 원</strong></div>`).join('')}</div>
+ target.innerHTML=`<div class="bar"><h1>실행예산편성</h1><div class="actions"><button id="rollPlan">전월 불러오기</button><input hidden id="planX" type="file" accept=".xlsx"><button id="showPlan">양식 미리보기</button><button id="printPlan" class="primary">인쇄 / PDF 저장</button></div></div>
+ <div class="stats">${[['실행예산',t.budget],['누계 발생액 A',t.a],['이후 예상액 B',t.future],['예상 집행액 A+B',t.h],['예산 대비 차액',t.diff]].map(([k,n])=>`<div><small>${k}</small><strong>${fmt(n)}</strong></div>`).join('')}</div>
+ <section class="card"><div class="bar planTools"><h2>항목별 실행예산</h2><small>단위 원</small><div class="actions"><button data-toggle="planSettings">현장정보</button><button data-toggle="planCheck">금월 배정 내역 ⌄</button> <button id="useLock" aria-pressed="${locked}">실행금액 잠금 ${locked?'ON':'OFF'}</button></div></div>
  <details id="planSettings" ${settings?'open':''}><summary>현장정보 및 전월 이월　${esc(plan.site)}</summary>
  <div class="grid"><label>현장명<input data-prop="site" value="${esc(plan.site)}"></label><label>공사기간 (개월 수 포함)<input data-prop="period" value="${esc(plan.period)}"></label></div>
- <div class="actions"><button id="rollPlan">전월 설정·누계 다시 가져오기</button><button id="openBalances">기초 누계 입력</button>
+ <div class="actions"><button id="loadX">기존 엑셀 불러오기</button><button id="openBalances">기초 누계 입력</button>
  <label class="check"><input id="eightPlan" type="checkbox" ${plan.eight?'checked':''}>8번 항상 표시</label></div>
- <p>금액이나 비고가 있는 8번은 항상 출력합니다. 엑셀 불러오기는 기존 실행예산편성 양식(.xlsx)의 첫 시트 전용입니다.</p></details>
- <section class="card"><div class="bar"><label>10번 안전시설물 업체<input list="planVendors" id="planVendor" value="${esc(plan.vendor)}" placeholder="업체 선택 또는 정확한 이름 입력"></label><datalist id="planVendors">${vendors.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
- <button id="useLock" aria-pressed="${locked}">실행금액 잠금 ${locked?'ON':'OFF'}</button></div>
- <p>기본 배정은 지정 업체 10번, 나머지 협력사 11번입니다. 원청 지출과 인건비는 별지 3호 분류별로 집계합니다. (공급가액 기준)</p>
+ <p>금액이나 비고가 있는 8번은 항상 출력합니다. 엑셀 불러오기는 기존 실행예산편성 양식(.xlsx)의 첫 시트 전용입니다.</p> <div class="bar"><label>10번 안전시설물 업체<input list="planVendors" id="planVendor" value="${esc(plan.vendor)}" placeholder="업체 선택 또는 정확한 이름 입력"></label><datalist id="planVendors">${vendors.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
+</div> <p>기본 배정은 지정 업체 10번, 나머지 협력사 11번입니다. 원청 지출과 인건비는 별지 3호 분류별로 집계합니다. (공급가액 기준)</p>
  <p>발생금액 A = 전월 누계 + 금월 사용액. 직접 수정한 A는 자동 복귀 전까지 고정됩니다. 차액 = 합계 − 실행금액.</p>
- <div class="messages">${!plan.vendor?'<p class="warn">10번 업체 미지정 · 해당 업체가 있으면 선택하세요.</p>':!vendors.includes(plan.vendor)?'<p class="warn">지정한 업체와 이름이 일치하는 당월 내역이 없습니다.</p>':''}
+</details>
+ <div class="messages">${!plan.vendor?'<p class="warn">10번 업체 미지정 · 해당 업체가 있으면 현장정보에서 선택하세요.</p>':!vendors.includes(plan.vendor)?'<p class="warn">지정한 업체와 이름이 일치하는 당월 내역이 없습니다.</p>':''}
  ${stale?'<p class="warn">전월 누계와 기초 금액이 다릅니다. 현장정보에서 이월 내역을 확인하세요.</p>':''}
- ${!validPlan(old)?'<p>전월 실행예산이 없습니다. 처음 작성할 때 기초 누계를 입력하거나 기존 엑셀을 불러오세요.</p>':''}
+ ${!validPlan(old)?'<p>전월 실행예산이 없습니다. 처음 작성할 때 현장정보에서 기초 누계를 입력하거나 기존 엑셀을 불러오세요.</p>':''}
  ${c.pending.length?`<p class="warn">별지 3호 미분류 ${c.pending.length}건 · 미분류 원청 지출은 합계에서 빠집니다. 인쇄 전 분류를 확인하세요.</p>`:''}
  ${t.a!==t.auto?`<p class="warn">수동 보정 차이 ${fmt(t.a-t.auto)}원 · 자동 누계 ${fmt(t.auto)}원</p>`:''}
  </div><details id="planCheck" ${detailOpen?'open':''}><summary>금월 배정 내역 확인 · 원청사 변경 ${c.lines.filter(l=>l.manual).length}건 · ${c.lines.length}건 / ${fmt(t.current)}원</summary>
  <p>협력사 품목을 원청사 사용분으로 처리하려면 1~9번 중 하나를 선택하세요. 해당 월 실행예산에서만 품목 전액이 이동하며 사용총괄표는 유지됩니다.</p>
  <div class="wrap breakdown"><table><thead><tr><th>구분</th><th>업체</th><th>일자</th><th>내역</th><th>공급가액</th><th>기본 배정</th><th>원청사 배정</th></tr></thead><tbody>${c.lines.map(allocationRow).join('')}</tbody></table></div></details>
- <p class="fxHint"><b>ƒx　이후 예상액 B</b>　<code>=(120,000 + 30,000) × 4</code> 처럼 입력하세요. Enter로 적용하면 원 단위로 반올림됩니다. 다시 클릭하면 수식을 편집할 수 있습니다.</p>
  <div class="wrap mainGrid"><table><thead><tr>${['사용항목','실행금액 / 비율','금월 사용액','누계 발생액 A','이후 예상액 B','합계 A+B','차액','비고 · 산출근거'].map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
- <tbody>${html}<tr class="total"><td>합계</td>${['budget','current','a','future','h','diff'].map(k=>'<td>'+fmt(t[k])+'</td>').join('')}<td></td></tr></tbody></table></div></section>`
+ <tbody>${html}<tr class="total"><td>합계</td>${['budget','current','a','future','h','diff'].map(k=>'<td>'+fmt(t[k])+'</td>').join('')}<td></td></tr></tbody></table></div><p class="fxHint"><b>ƒx　이후 예상액 B</b>　<code>=(120,000 + 30,000) × 4</code> 처럼 입력하세요. Enter로 적용하면 원 단위로 반올림됩니다. 다시 클릭하면 수식을 편집할 수 있습니다.</p></section>`
+ if(target===panel)panel.querySelector('h1').after(monthTools)
  target.querySelector('.mainGrid').scrollLeft=keep
 }
 function amount(s){
@@ -293,6 +293,7 @@ panel.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('input[
 panel.onclick=e=>{
  const x=e.target
  if(x.dataset.resetMove!==undefined)return moveItem(x.dataset.resetMove,'')
+ if(x.dataset.toggle){const box=$(x.dataset.toggle);box.open=!box.open;return}
  if(x.id==='loadX')return $('planX').click()
  if(x.id==='useLock'){locked=!locked;render();return}
  if(x.id==='showPlan')return previewBudget()

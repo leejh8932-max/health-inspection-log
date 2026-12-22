@@ -1,0 +1,76 @@
+header.ui{background:white;border-bottom:1px solid #dce4ea;padding:0 max(3vw,calc((100vw - 1500px)/2));justify-content:flex-start;gap:16px}
+header.ui .homeLink{display:flex;align-items:center;gap:9px;color:#192e44;font-size:18px;font-weight:700;text-decoration:none;opacity:1;margin-right:16px}
+header #topnav{margin:0;gap:22px}
+header #topnav button{height:68px;border-radius:0;padding:0 3px;border-bottom:3px solid transparent;font-size:14px}
+header #topnav .activeTab{background:white;color:#007e70;box-shadow:none;border-color:#008575}
+header #saved{color:#506779}
+header .dataMenu>summary{border-color:#dae3ea;color:#344e65}
+header .attention>summary{color:#a34118;background:#fff6eb}
+header .folderMenu .foot{width:min(600px,90vw);padding:0}
+header .dataMenu .foot{z-index:40;max-height:72vh;overflow:auto}
+header #folderPanel{margin:0}
+main.ui{width:100%;max-width:1596px;padding:24px 3vw 48px;margin:auto}
+.ui .monthTools{display:flex;align-items:center;border:1px solid #d4dee6;border-radius:8px;background:white;gap:0}
+.ui .monthTools button{font:20px Arial;padding:5px 11px;border:0}
+.ui .monthTools label{font-size:0;display:block!important}
+.ui #month{font-size:14px;font-weight:600;padding:6px 0;width:145px;border:0}
+.budgetMode #ledgerTools:empty{display:none}
+#budget>.bar{margin:0 0 18px;gap:16px;justify-content:flex-start}
+#budget>.bar .actions,.planTools .actions{margin-left:auto}
+#budget h1,#budget h2{margin:0}
+.ui .stats,#budget .stats{display:flex;background:white;border:1px solid #dce4ea;border-radius:13px;padding:20px 0;gap:0;margin:0 0 18px;overflow:auto}
+.ui .stats>div,#budget .stats>div{flex:1;min-width:max-content;padding:0 24px;border:0;border-left:1px solid #e2e9ee;background:none;box-shadow:none;border-radius:0}
+.ui .stats>div:first-child,#budget .stats>div:first-child{border:none}
+.ui .stats strong,#budget .stats strong{color:#192e44;font:700 clamp(18px,1.6vw,24px) Arial;display:block;margin-top:9px}
+#budget .stats>div:nth-child(4) strong{color:#007e70}
+#budget .card{padding:0;overflow:hidden;border-radius:13px}
+#budget .planTools{margin:0;padding:14px 18px;justify-content:flex-start;gap:12px}
+#budget .planTools button{padding:7px 12px}
+#budget .card>details:not([open]){display:none}
+#budget .card>details{margin:0 16px 12px}
+#budget .messages{padding:0 18px}
+#budget .mainGrid{margin:0;border:0;border-radius:0}
+#budget .mainGrid :is(td,th){padding:6px 12px;border:0;border-top:1px solid #e4eaf0;white-space:nowrap}
+#budget .mainGrid th{height:43px;background:#f6f8fb;color:#52657a}
+#budget .mainGrid td{font-size:14px}
+#budget .mainGrid td:first-child{max-width:none;padding-left:18px;text-align:left}
+#budget .mainGrid td:nth-child(6){font-weight:bold}
+#budget .mainGrid td:last-child,#budget .mainGrid th:last-child{text-align:left}
+#budget .mainGrid .noteBox{min-width:170px}
+#budget .noteBox textarea{height:44px;padding:3px 6px;font-size:13px;color:#50677d;line-height:18px;resize:vertical}
+#budget .mainGrid :is(input:not(.manual):not([data-field=future]),textarea):not(:focus):not(:hover){border-color:transparent;background:transparent}
+#budget .mainGrid td input{font-size:14px;width:125px;padding:5px}
+#budget .mainGrid .futureCell{background:transparent}
+#budget .mainGrid .futureCell input:not(:focus){width:148px;background:#f7fdfa;font-weight:400;padding:7px 10px}
+#budget .mainGrid .futureCell input:focus{width:340px;margin-left:-192px}
+#budget .mainGrid td small{font-size:11px;margin:0}
+#budget .total td{background:#e6f4f1;color:#0c574f}
+#budget .fxHint{background:white;margin:0;padding:14px 18px}
+@media(min-width:1050px){
+ body:not(.budgetMode) #ledgerTools{float:left;margin:0 22px 14px 0}
+ #expense,#report .sheetbar{clear:both}
+ .reports #report h1{line-height:40px}
+}
+@media(max-width:1049px){
+ header.ui{padding:12px 3vw;gap:10px}
+ header #topnav{order:4;width:100%;gap:14px}
+ header #topnav button{height:38px}
+ #budget>.bar,.planTools{flex-wrap:wrap}
+ #budget>.bar .actions,.planTools .actions{margin-left:0}
+ .ui .stats>div,#budget .stats>div{padding:0 14px}
+ header .folderMenu{position:static!important}
+ header .folderMenu .foot{position:fixed;top:92px;right:5vw}
+}
+main.ui .stats small{color:#5c7186}
+#stats.stats div:first-child strong{color:#007e70}
+#budget .mainGrid .noteBox textarea:focus{height:114px}
+#budget .mainGrid td input[readonly]{cursor:default}
+#budget .planTools small{color:#61758a}
+@media(max-width:760px){
+ header.ui .homeLink{width:100%;margin-top:4px}
+ header.ui .dataMenu{margin:0}
+ header.ui .dataMenu .foot{position:fixed;top:112px;right:5vw}
+ #budget>.bar .actions,.planTools .actions{flex-wrap:wrap;gap:6px}
+ #budget>.bar .actions button{padding:7px 9px}
+ #budget .mainGrid :is(td,th){padding:6px}
+}
