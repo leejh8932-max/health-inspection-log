@@ -14,7 +14,7 @@ main.ui{width:100%;max-width:1596px;padding:24px 3vw 48px;margin:auto}
 .ui .monthTools button{font:20px Arial;padding:5px 11px;border:0}
 .ui .monthTools label{font-size:0;display:block!important}
 .ui #month{font-size:14px;font-weight:600;padding:6px 0;width:145px;border:0}
-.budgetMode #ledgerTools:empty{display:none}
+
 #budget>.bar{margin:0 0 18px;gap:16px;justify-content:flex-start}
 #budget>.bar .actions,.planTools .actions{margin-left:auto}
 #budget h1,#budget h2{margin:0}
@@ -47,8 +47,10 @@ main.ui{width:100%;max-width:1596px;padding:24px 3vw 48px;margin:auto}
 #budget .total td{background:#e6f4f1;color:#0c574f}
 #budget .fxHint{background:white;margin:0;padding:14px 18px}
 @media(min-width:1050px){
- body:not(.budgetMode) #ledgerTools{float:left;margin:0 22px 14px 0}
+ body #ledgerTools{float:left;margin:0 22px 14px 0}
  #expense,#report .sheetbar{clear:both}
+ #budget>.stats{clear:both}
+ #budget>.bar{min-height:40px}
  .reports #report h1{line-height:40px}
 }
 @media(max-width:1049px){
@@ -74,3 +76,7 @@ main.ui .stats small{color:#5c7186}
  #budget>.bar .actions button{padding:7px 9px}
  #budget .mainGrid :is(td,th){padding:6px}
 }
+.ui details.amountSettings{padding:0;margin:0;background:white;border:1px solid #ccdae4;border-radius:7px;box-shadow:none}
+.ui .amountSettings summary{padding:9px 14px;font-size:13px;cursor:pointer;color:#304d66}
+.ui .amountSettings[open]{flex-basis:100%;background:#f7fafc}
+.ui .amountSettings .actions{padding:0 14px 12px;flex-wrap:wrap}

@@ -77,7 +77,7 @@ function refresh(){
  locked=true
  prev=previousMonth(state.month)
  const existing=initReport().plan,old=state.books[prev]?.report?.plan
- if(existing&&!validPlan(existing)){toolsBar.append(monthTools);panel.textContent='실행예산 자료 형식을 확인하세요. 기존 자료는 보존됩니다.';return}
+ if(existing&&!validPlan(existing)){panel.textContent='실행예산 자료 형식을 확인하세요. 기존 자료는 보존됩니다.';return}
  plan=existing||(validPlan(old)?roll(old):empty())
  if(freezeForecasts(plan,book())||(!existing&&validPlan(old)))persist()
  render()
@@ -153,7 +153,6 @@ function render(target=panel){
  <div class="wrap breakdown"><table><thead><tr><th>구분</th><th>업체</th><th>일자</th><th>내역</th><th>공급가액</th><th>기본 배정</th><th>원청사 배정</th></tr></thead><tbody>${c.lines.map(allocationRow).join('')}</tbody></table></div></details>
  <div class="wrap mainGrid"><table><thead><tr>${['사용항목','실행금액 / 비율','금월 사용액','누계 발생액 A','이후 예상액 B','합계 A+B','차액','비고 · 산출근거'].map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
  <tbody>${html}<tr class="total"><td>합계</td>${['budget','current','a','future','h','diff'].map(k=>'<td>'+fmt(t[k])+'</td>').join('')}<td></td></tr></tbody></table></div><p class="fxHint"><b>ƒx　이후 예상액 B</b>　<code>=(120,000 + 30,000) × 4</code> 처럼 입력하세요. Enter로 적용하면 원 단위로 반올림됩니다. 다시 클릭하면 수식을 편집할 수 있습니다.</p></section>`
- if(target===panel)panel.querySelector('h1').after(monthTools)
  target.querySelector('.mainGrid').scrollLeft=keep
 }
 function amount(s){

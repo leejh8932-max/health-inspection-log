@@ -130,7 +130,11 @@ function setupBudgetControls(){
   save()
   paintReport()
  }
- $('copyAmounts').before(lock,carry)
+ const settings=document.createElement('details')
+ settings.className='amountSettings'
+ settings.innerHTML='<summary>금액 설정</summary><div class="actions"></div>'
+ settings.lastChild.append(lock,carry)
+ $('copyAmounts').before(settings)
 }
 function initReport(){
  const b=book();if(b.report)return b.report;
@@ -517,7 +521,7 @@ for(const step of [-1,1]){
  if(step<0)monthTools.prepend(btn)
  else monthTools.append(btn)
 }
-nav.addEventListener('click',()=>{if(!document.body.classList.contains('budgetMode'))toolsBar.append(monthTools)})
+
 $('expButtons').before($('expense').querySelector('h1'))
 const dataMenu=document.createElement('details')
 dataMenu.className='dataMenu'
@@ -530,7 +534,7 @@ $('importHint').style.marginBottom='0'
 document.addEventListener('click',e=>{if(!dataMenu.contains(e.target)||e.target.closest('button'))dataMenu.open=false})
 dataMenu.addEventListener('keydown',e=>{if(e.key==='Escape')dataMenu.open=false})
 </script>
-<link rel="stylesheet" href="budget.css?v=3"><script src="budget.js?v=6"></script><script src="paste.js?v=guide2"></script><script src="folder.js?v=1"></script><link rel="stylesheet" media="screen" href="focus.css?v=1">
+<link rel="stylesheet" href="budget.css?v=3"><script src="budget.js?v=7"></script><script src="paste.js?v=guide2"></script><script src="folder.js?v=1"></script><link rel="stylesheet" media="screen" href="focus.css?v=2">
 <script>
 const folderMenu=document.createElement('details')
 folderMenu.className='dataMenu folderMenu'
