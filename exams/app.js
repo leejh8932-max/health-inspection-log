@@ -228,45 +228,80 @@ function roster(){
  }
 }
 function showRoster(data,area){
- const pairs=new Map(),ids=new Map(),items=[]
- function remember(p,kind){
+ const pairs=new Map(),ids=new Map(),groups=new Set()
+ function remember(p,x){
   const pair=identity(p)
-  if(pair)pairs.set(pair,kind)
-  if(p.uid)ids.set(p.uid,kind)
+  if(pair&&!pairs.has(pair))pairs.set(pair,x)
+  if(p.uid&&!ids.has(p.uid))ids.set(p.uid,x)
  }
- db.people.forEach(p=>remember(p,'existing'))
+ function entry(p,existing){
+  const x={p,existing,choices:new Map(),selected:!existing,block:false,choice:''}
+  remember(p,x)
+  return x
+ }
  db.excluded.forEach(p=>remember(p,'excluded'))
- let skipped=0,exist=0
+ db.people.forEach(p=>entry(p,true))
+ let skipped=0
  for(const p of [...data].sort((a,b)=>Number(!!b.uid)-Number(!!a.uid))){
-  const kind=pairs.get(identity(p))||ids.get(p.uid)
-  if(kind==='excluded'){skipped++;continue}
-  if(kind){exist++;continue}
-  remember(p,'existing')
-  items.push({p,selected:true,block:false})
+  const x=pairs.get(identity(p))||ids.get(p.uid)||entry(p,false)
+  if(x==='excluded'){skipped++;continue}
+  remember(p,x)
+  groups.add(x)
+  if(!x.choices.has(p.firm))x.choices.set(p.firm,p)
  }
- const firms=[...new Set(items.map(x=>x.p.firm))]
- area.innerHTML=`<div class=row><b>신규 ${items.length}명</b><small>전체 ${data.length}명 · 기등록 및 중복 ${exist}명 · 자동 제외 ${skipped}명</small></div>
+ const items=[]
+ for(const x of groups){
+  if(x.existing)x.choices.delete(x.p.firm)
+  if(x.choices.size>1)x.choices.delete('소속 미확인')
+  if(x.existing&&x.p.firm!=='소속 미확인')x.choices.delete('소속 미확인')
+  if(!x.choices.size)continue
+  x.conflict=x.existing||x.choices.size>1
+  if(!x.conflict)x.choice=x.choices.keys().next().value
+  items.push(x)
+ }
+ items.sort((a,b)=>Number(b.conflict)-Number(a.conflict))
+ const firms=[...new Set(items.flatMap(x=>[...x.choices.keys()]))]
+ const conflicts=items.filter(x=>x.conflict).length
+ area.innerHTML=`<div class=row><b>신규 ${items.filter(x=>!x.existing).length}명 · 소속 확인 ${conflicts}명</b><small>전체 ${data.length}행 · 기등록 및 중복 ${data.length-skipped-items.length}행 · 자동 제외 ${skipped}행</small></div>
  <details><summary>업체별 원청사 · 협력사 설정 (${firms.length})</summary><div class=fields>${firms.map((x,i)=>{
  const known=[...new Set(db.people.filter(p=>p.firm===x).map(p=>p.group))]
  return select('firm'+i,x,tabs.slice(1,3),tabs[known.length===1?known[0]:tab===1?1:2])
  }).join('')}</div></details>
- <p>성명과 전화번호가 모두 같으면 건너뜁니다. 일치하지 않으면 MyKosha 아이디를 추가로 확인합니다.</p><p>체크 해제는 이번만 건너뜁니다. ‘계속 제외’는 아래 적용 버튼을 눌러야 저장됩니다.</p>
+ <p>같은 사람의 소속이 다르면 목록 위에 표시합니다. 신규는 업체를 선택하고, 기존은 소속을 바꿀 때만 선택하세요.</p><p>신규 등록 체크 해제는 이번만 건너뜁니다. ‘계속 제외’는 아래 적용 버튼을 눌러야 저장됩니다.</p>
  <div class="row filters"><input id=searchPeople placeholder="성명 · 업체 · 전화번호 검색"><select id=byFirm>${opt(['전체 업체',...firms])}</select>${button('검색 결과 선택','')}${button('검색 결과 해제','')}</div>
  <div id=review></div><p>직종과 배치일은 등록 후 기본정보에서 입력하세요. 신규 업체는 기본 협력사로 분류됩니다(원청사 탭에서 열면 원청사).</p>
  <div class=actions><b id=totals></b><button type=button class=primary>선택 내용 적용</button></div>`
  const groupUI=area.querySelectorAll('details select'),search=area.querySelector('#searchPeople'),by=area.querySelector('#byFirm'),grid=area.querySelector('#review'),commit=area.querySelector('.primary')
- function visible(x){return (!by.selectedIndex||x.p.firm===by.value)&&[x.p.name,x.p.phone,x.p.firm].join(' ').includes(search.value.trim())}
+ function visible(x){
+  const names=[x.p.firm,...x.choices.keys()]
+  return (!by.selectedIndex||names.includes(by.value))&&[x.p.name,x.p.phone,...names].join(' ').includes(search.value.trim())
+ }
+ const pending=x=>x.selected&&!x.choice
  function counts(){
- const n=items.filter(x=>x.selected).length,b=items.filter(x=>x.block).length
- area.querySelector('#totals').textContent=`전체 선택 합계　등록 ${n}명 · 계속 제외 ${b}명`
- commit.disabled=!n&&!b
+  const n=items.filter(x=>x.selected).length,b=items.filter(x=>x.block).length
+  const changes=items.filter(x=>x.existing&&x.choice).length,missing=items.filter(pending).length
+  area.querySelector('#totals').textContent=`신규 ${n}명 · 소속 변경 ${changes}명 · 계속 제외 ${b}명${missing?' · 업체 선택 필요 '+missing+'명':''}`
+  commit.disabled=(!n&&!b&&!changes)||!!missing
  }
  function draw(){
- const top=grid.scrollTop
- grid.innerHTML=table('등록|성명|작업근무지|휴대전화번호|다음 불러오기',items.map(({p,block,selected},i)=>!visible(items[i])?'':`<tr><td><input data-i="${i}" type=checkbox aria-label="${esc(p.name)} 등록" ${selected?'checked':''} ${block?'disabled':''}></td><td>${esc(p.name)}</td><td>${esc(p.firm)}</td><td>${esc(p.phone)}</td><td><button type=button data-i="${i}" class="${block?'blocked':''}">${block?'제외 취소':'계속 제외'}</button></td></tr>`).join(''))
- grid.scrollTop=top;counts()
+  const top=grid.scrollTop
+  grid.innerHTML=table('등록|성명|소속 업체|휴대전화번호|다음 불러오기',items.map((x,i)=>{
+   if(!visible(x))return ''
+   const {p,existing,selected,block,choice}=x
+   const pick=existing?'기등록':`<input data-i="${i}" type=checkbox aria-label="${esc(p.name)} 등록" ${selected?'checked':''} ${block?'disabled':''}>`
+   const menu=x.conflict?`<select aria-label="${esc(p.name)} 소속 선택" data-i="${i}" ${block?'disabled':''} class="${pending(x)?'pending':''}">
+    <option value="">${existing?'기존 유지 · '+esc(p.firm):'업체 선택'}</option>
+    ${[...x.choices.keys()].map(f=>`<option value="${esc(f)}" ${choice===f?'selected':''}>${esc(f)}</option>`).join('')}</select>`:esc(choice)
+   return `<tr><td>${pick}</td><td>${esc(p.name)}${x.conflict?'<br><small>소속 확인</small>':''}</td><td>${existing?'<small>현재 · '+esc(p.firm)+'</small><br>':''}${menu}</td><td>${esc(p.phone)}</td><td>${existing?'–':`<button type=button data-i="${i}" class="${block?'blocked':''}">${block?'제외 취소':'계속 제외'}</button>`}</td></tr>`
+  }).join(''))
+  grid.scrollTop=top;counts()
  }
- grid.onchange=e=>{items[e.target.dataset.i].selected=e.target.checked;counts()}
+ grid.onchange=e=>{
+  const x=items[e.target.dataset.i]
+  if(e.target.tagName==='SELECT')x.choice=e.target.value
+  else x.selected=e.target.checked
+  draw()
+ }
  grid.onclick=e=>{
  if(e.target.tagName!=='BUTTON')return
  const x=items[e.target.dataset.i]
@@ -274,23 +309,31 @@ function showRoster(data,area){
  x.block=!x.block;x.selected=!x.block&&x.before;draw()
  }
  search.oninput=by.onchange=draw
- area.querySelectorAll('.filters button').forEach((b,i)=>b.onclick=()=>{items.filter(visible).forEach(x=>x.selected=!i&&!x.block);draw()})
+ area.querySelectorAll('.filters button').forEach((b,i)=>b.onclick=()=>{items.filter(x=>!x.existing&&visible(x)).forEach(x=>x.selected=!i&&!x.block);draw()})
  area.closest('form').onsubmit=e=>e.preventDefault()
  commit.onclick=()=>{
- const picked=items.filter(x=>x.selected),blocked=items.filter(x=>x.block)
- if(!confirm(`검색으로 숨겨진 행을 포함해 ${picked.length}명을 등록하고 ${blocked.length}명을 계속 제외할까요?`))return
+ if(items.some(pending))return
+ const picked=items.filter(x=>x.selected).map(x=>x.choices.get(x.choice)),blocked=items.filter(x=>x.block)
+ const changes=items.filter(x=>x.existing&&x.choice)
+ if(!confirm(`검색으로 숨겨진 행을 포함해 ${picked.length}명을 등록하고 ${changes.length}명의 소속을 변경하며 ${blocked.length}명을 계속 제외할까요?`))return
  const start=Date.now()
  blocked.forEach(({p})=>db.excluded.push({...p,removed:today,reason:''}))
  if(picked.length&&!db.jobs.includes('미지정')){
  db.jobs.push('미지정');db.defaults.push(['소음','진동','자외선','기타광물성분진'].filter(x=>db.risks.includes(x)))
  }
- picked.forEach(({p},i)=>{
- if(!db.firms.includes(p.firm))db.firms.push(p.firm)
- db.people.push({...p,id:start+i,group:groupUI[firms.indexOf(p.firm)].selectedIndex+1,job:'미지정',risks:[...db.defaults[db.jobs.indexOf('미지정')]],history:[]})
+ const groupFor=f=>groupUI[firms.indexOf(f)].selectedIndex+1
+ changes.forEach(({p,choice})=>{
+  if(!db.firms.includes(choice))db.firms.push(choice)
+  p.firm=choice
+  p.group=groupFor(choice)
  })
- tab=picked.length?0:4;filter=3;firm=query='';save()
+ picked.forEach((p,i)=>{
+ if(!db.firms.includes(p.firm))db.firms.push(p.firm)
+ db.people.push({...p,id:start+i,group:groupFor(p.firm),job:'미지정',risks:[...db.defaults[db.jobs.indexOf('미지정')]],history:[]})
+ })
+ tab=picked.length||changes.length?0:4;filter=picked.length?3:0;firm=query='';save()
+ if(changes.length)main.insertAdjacentHTML('afterbegin',`<p class=history>기존 근로자 ${changes.length}명의 소속을 변경했습니다.</p>`)
  if(picked.length)$('#list').scrollIntoView()
  }
  draw()
 }
-
