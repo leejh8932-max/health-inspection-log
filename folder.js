@@ -12,6 +12,7 @@
  #folderPanel{box-sizing:border-box;font:14px/1.6 system-ui,sans-serif;background:white;color:#163d35;border:1px solid #cddeda;border-radius:10px;padding:12px 16px;margin:12px 0;letter-spacing:normal}
  #folderPanel.home{max-width:1040px;width:90%;margin:0 auto 30px}
  #folderPanel .diskrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ #folderPanel .diskPath{margin-top:10px;padding:8px 12px;background:#eef7f5;color:#126654;border-radius:7px;overflow-wrap:anywhere;font-size:13px}
  #folderPanel output{flex:1;min-width:145px;font-size:13px;overflow-wrap:anywhere}
  #folderPanel button{padding:7px 11px;border-radius:7px;font:600 13px system-ui,sans-serif;cursor:pointer;background:#eef7f5;color:#126654;border:1px solid #b9d9d2}
  #folderPanel button:disabled{opacity:.55}
@@ -21,6 +22,7 @@
  @media print{#folderPanel{display:none!important}}`
  document.head.append(style)
  box.innerHTML=`<div class="diskrow"><strong>폴더 저장</strong><output role="status">확인 중…</output><button id="diskAuth" hidden>다시 연결</button><button id="diskCopy" hidden>지금 저장</button><button id="diskPick">폴더 선택</button><button id="diskOff" hidden>연결 해제</button></div>
+ <div class="diskPath" hidden><strong>저장 폴더</strong>　<bdi></bdi></div>
  <details><summary>처음 설정하거나 자료를 복구할 때</summary>
  <p>업무 담당자만 읽고 쓸 수 있는 폴더를 선택하세요. 선택한 위치의 ‘안전보건관리업무_자료’에 일지, 장부, 업체별 사진대지, MSDS 경고표지 보관함이 암호화되지 않은 JSON으로 저장됩니다. 기존 브라우저 저장도 유지됩니다. MSDS 작성 중인 칸은 브라우저에만 저장되므로 폴더에 보관할 표지는 ‘현재 표지 저장’을 눌러 주세요.</p>
  <p>사이트 데이터가 지워졌다면 새 내용을 작성하기 전에 같은 폴더를 선택하세요. 브라우저에 자료가 없으면 복구할 수 있습니다. 이미 자료가 있으면 홈 화면의 백업 일괄 불러오기를 이용하세요. 한 번에 한 탭에서 작업하고, 폴더 저장 완료를 확인한 후 종료하세요.</p></details>`
@@ -54,19 +56,25 @@
  const mode={mode:'readwrite'}
  const stamp=()=>new Date().toLocaleString('ko-KR')
  let busy=false,timer,queue=new Map(),failed=false
- const refreshButtons=linked=>{
+ const refreshButtons=name=>{
+  const linked=!!name
+  if(home){
+   const path=box.querySelector('.diskPath')
+   path.hidden=!linked
+   path.querySelector('bdi').textContent=!linked?'':name===rootName?name:name+'  ›  '+rootName
+  }
   el('Copy').hidden=el('Off').hidden=!linked
   el('Pick').hidden=linked
   el('Auth').hidden=true
  }
  async function ready(){
   const c=await conf('get','active')
-  refreshButtons(!!c)
+  refreshButtons(c?.name)
   if(!c){display('브라우저에만 저장 중');return}
   if(await c.dir.queryPermission(mode)!=='granted'){
    el('Auth').hidden=false;display('폴더 권한 필요 · 브라우저에만 저장 중',true);return
   }
-  display(c.pending?'저장 대기 중인 자료가 있습니다. 지금 저장을 눌러 주세요.':c.name+' · 마지막 저장 '+c.last,c.pending)
+  display(c.pending?'저장 대기 중인 자료가 있습니다. 지금 저장을 눌러 주세요.':(home?'':c.name+' · ')+'마지막 저장 '+c.last,c.pending)
  }
  async function write(dir,name,value){
   const file=await dir.getFileHandle(name,{create:true})
@@ -211,7 +219,7 @@
    await write(dir,'저장정보.json',{format:'safety-folder-1',id,last:m?.last||''})
    if((await marker(dir)).id!==id)throw Error()
    await conf('put',{dir,id,name:parent.name,last:'',pending:true},'active')
-   refreshButtons(true);queue.set('all',['all'])
+   refreshButtons(parent.name);queue.set('all',['all'])
   }catch(e){if(e.name!=='AbortError')display('폴더 연결 실패 · 읽기·쓰기 권한과 파일을 확인하세요.',true)}
   finally{busy=false;el('Pick').disabled=false;if(queue.size)await flush()}
   if(reload&&!failed)location.reload()
