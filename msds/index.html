@@ -11,6 +11,13 @@ nav{background:white;gap:6px}nav button{flex:1;overflow:hidden;text-overflow:ell
 @page{size:A4 portrait;margin:0}
 @media print{body{background:white;margin:0}body>*{display:none!important}body.ready #printout{display:block!important}body:not(.ready):after{content:'경고표지 페이지의 인쇄 버튼에서 MSDS 대조 확인 후 출력하세요.'}.sheet{print-color-adjust:exact}}
 .pinPanel{background:#f3f8f8;border:1px solid #d3e4e2;border-radius:8px;padding:10px 12px}.pinPanel summary{color:#08695f}.pinPanel p{margin:8px 0}.pinRow{display:flex;align-items:center;gap:5px;padding:8px 0;border-top:1px solid #dce6e5}.pinRow span{flex:1;overflow-wrap:anywhere;min-width:0}.pinRow button{font-size:12px;padding:5px 7px}.line small{flex:none}
+
+.list,.pins{max-height:130px;overflow-y:auto;scrollbar-gutter:stable;scrollbar-color:#849bac #edf2f6;scrollbar-width:thin}
+.list{grid-auto-rows:max-content}
+.line{min-height:40px}
+.pins{max-height:147px}
+.pinRow{min-height:49px}
+.list:focus-visible,.pins:focus-visible{outline:2px solid #008575;outline-offset:2px}
 </style>
 <header><a href="../" title="업무 홈으로"><svg viewBox="0 0 24 24"><path d="M12 2L3 6V13Q4 19 12 22Q20 19 21 13V6ZM12 7V16M8 11H16"/></svg><b>안전보건관리</b></a><i></i><small id=status>이 브라우저에 임시 저장</small><button id=sample>양식 예시 보기</button></header>
 <main id="msds"><div class=row><h1>MSDS 경고표지</h1><span>폼텍 3118　·　A4 4칸</span><i></i><button id=saveLabel>현재 표지 저장</button><button id=libraryBtn class=chip>내 경고표지</button><button id=jump>미리보기 ↓</button><button id=print class=primary>인쇄 / PDF 저장</button></div>
