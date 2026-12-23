@@ -1,0 +1,13 @@
+{
+ "name":"안전보건관리업무",
+ "short_name":"안전보건관리",
+ "start_url":"./",
+ "scope":"./",
+ "display":"standalone",
+ "theme_color":"#005e57",
+ "background_color":"#ffffff",
+ "icons":[
+  {"src":"helmet-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"helmet-512.png","sizes":"512x512","type":"image/png"}
+ ]
+}
