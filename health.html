@@ -45,7 +45,7 @@ aside #printDays{justify-content:center;border:1px solid #497084;color:#c5f6eb}
 #batch output{font-weight:600;color:#17665a}
 #batch button:disabled{opacity:.45;cursor:default}
 </style>
-<link rel="stylesheet" href="journal.css?v=1" media="screen">
+<link rel="stylesheet" href="journal.css?v=2" media="screen">
 <div class="mast"><a href="./" class="brand" title="안전보건관리업무 홈"><svg viewBox="0 0 24 24"><path d="M12 2L3 6V13Q4 19 12 22Q20 19 21 13V6ZM12 7V16M8 11H16"/></svg>안전보건관리</a><nav><button id=tab0 onclick="render(0)"><i data-i="clip"></i>점검 및 조치결과</button><button id=tab1 onclick="render(1)"><i data-i="pic"></i>사진대지</button></nav><small id=site></small>
 <details id=manage><summary>자료 관리</summary><div id=manageBody>
 <div class=row><button onclick="backup()"><i data-i="down"></i>데이터 백업</button><button onclick="restore.click()"><i data-i="up"></i>백업 불러오기</button><input hidden id=restore type=file accept=".json"><button onclick="settings()"><i data-i="set"></i>현장 설정</button></div></div></details></div>
@@ -57,7 +57,7 @@ aside #printDays{justify-content:center;border:1px solid #497084;color:#c5f6eb}
 <section><div class="row spread"><div class=fields><label>사무직<input id=a type=number min=0>명</label><label>기술자<input id=b type=number min=0>명</label><label>금일 재해<input id=c type=number min=0>건</label></div><div class=row><small id=statusText></small><button onclick="save(true)"><i data-i="save"></i>저장</button></div></div><div class=metrics id=metrics></div></section>
 <article><div id=content></div></article>
 <div class="row spread bar"><small>이 브라우저에 자동 저장됩니다. 정기적으로 데이터를 백업하세요.</small><button onclick="removeDay()">일지 삭제</button></div></main></div>
-<dialog id=batch aria-label="여러 날짜 인쇄"></dialog><dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=calendar1"></script><script src="folder.js?v=1"></script><script>
+<dialog id=batch aria-label="여러 날짜 인쇄"></dialog><dialog id=modal></dialog><div id=paper></div><script src=seed.js></script><script src="app.js?v=calendar2"></script><script src="folder.js?v=1"></script><script>
 document.querySelector('.history').open=innerWidth>950
 const manageBox=document.querySelector('#manage'),folder=document.querySelector('#folderPanel')
 document.querySelector('#manageBody').append(folder)

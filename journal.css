@@ -51,6 +51,7 @@ main>section>.row{padding:14px 20px;border-bottom:1px solid #e5ebf0}
 .notesBar br,.filtered td[rowspan]{display:none}
 .notesBar label{font-weight:bold}
 #notes{flex:1;min-width:180px;height:40px}
+#content .notesBar{align-items:flex-start}
 #notes:focus{height:86px}
 #content td{font-size:14px;padding:7px 10px}
 #content td textarea{min-height:40px}
@@ -88,3 +89,4 @@ main>section>.row{padding:14px 20px;border-bottom:1px solid #e5ebf0}
 #content>.bar,main>section>.row{padding:10px}
 #notes{flex-basis:100%}
 }
+.notesBar button[aria-pressed=true]{color:#00685e;background:#dff5ef;border-color:#56ad9f}

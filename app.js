@@ -72,7 +72,7 @@ const groups={0:['개인보호구',1],1:['건강관리',4],5:['유해화학 물�
 function render(t){
  tab=t;tab0.className=t?'':'on';tab1.className=t?'on':''
  if(t){for(const row of v.p)if(row[6]===undefined)row[6]=isGood(row)?"good":"pair";renderPhotos();return}
- content.innerHTML='<div class="row spread bar"><div><h2>점검 및 조치결과</h2> <b id=count></b> / 23 <progress max=23 id=completion></progress></div><div class=row><button id=missing onclick="missingOnly=!missingOnly;progress()">미작성만 보기</button><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><thead><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr></thead><tbody>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" onblur="if(missingOnly)setTimeout(()=>{if(!tab)progress()},100)" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</tbody></table><div class=bar><div class="row spread"><label for="notes">기타 사항</label><div class="row"><button onclick="addNote(this.textContent)">보건관리자 공석</button><button onclick="addNote(this.textContent)">현장 휴무</button></div></div><br><textarea id="notes" rows="3" oninput="v.n=this.value;syncHoliday();save()">'+esc(v.n)+'</textarea></div>'
+ content.innerHTML='<div class="row spread bar"><div><h2>점검 및 조치결과</h2> <b id=count></b> / 23 <progress max=23 id=completion></progress></div><div class=row><button id=missing onclick="missingOnly=!missingOnly;progress()">미작성만 보기</button><button onclick="previous()">'+icon('back')+' 이전 결과 불러오기</button><button onclick="copyAll()">'+icon('copy')+' 전체 복사</button><button style="color:#007c6a;background:#effbf8;border-color:#a5dfd4" onclick="bulk()">'+icon('clip')+' 일괄 붙여넣기</button></div></div><table><thead><tr><th style="width:15%;text-align:center">점검 항목</th><th style="width:34%">점검 내용</th><th>점검 및 조치결과</th></tr></thead><tbody>'+labels.map((s,i)=>'<tr>'+(groups[i]?'<td rowspan="'+groups[i][1]+'">'+groups[i][0]+'</td>':'')+'<td>'+s+'</td><td><textarea rows=2 aria-label="'+s+'" placeholder="결과 입력" onblur="if(missingOnly)setTimeout(()=>{if(!tab)progress()},100)" oninput="v.r['+i+']=this.value;save();progress()" onpaste="pasteRows(event,'+i+')">'+esc(v.r[i])+'</textarea></td></tr>').join('')+'</tbody></table><div class=bar><div class="row spread"><label for="notes">기타 사항</label><div class="row"><button onclick="toggleNote(this.textContent)">보건관리자 공석</button><button onclick="toggleNote(this.textContent)">현장 휴무</button></div></div><br><textarea id="notes" rows="3" oninput="v.n=this.value;syncHoliday();save()">'+esc(v.n)+'</textarea></div>'
  const notesBar=content.lastElementChild
  notesBar.classList.add('notesBar')
  content.querySelector('table').before(notesBar)
@@ -85,6 +85,10 @@ function holidayLine(style){
  return `<svg aria-label="점검 및 조치결과 대각선" role="img" style="${style};stroke:black;stroke-width:1;stroke-linecap:butt"><line x1="0" y1="100%" x2="100%" y2="0"/></svg>`
 }
 function syncHoliday(){
+ const notesSet=new Set((v.n||'').split('\n').map(line=>line.trim()))
+ for(const button of content.querySelectorAll('.notesBar button')){
+  button.setAttribute('aria-pressed',String(notesSet.has(button.textContent)))
+ }
  const table=content.querySelector('table'),closed=hasResultDiagonal(v)
  if(table.classList.contains('holiday')===closed)return
  if(closed)missingOnly=false
@@ -102,11 +106,13 @@ function syncHoliday(){
   table.querySelector('svg').remove()
  }
 }
-function addNote(phrase){
+function toggleNote(phrase){
  const field=document.getElementById('notes')
- if(field.value.split('\n').some(line=>line.trim()===phrase))return
- const separator=field.value&&!field.value.endsWith('\n')?'\n':''
- field.value+=separator+phrase
+ const lines=field.value.split('\n')
+ const remaining=lines.filter(line=>line.trim()!==phrase)
+ field.value=remaining.length!==lines.length
+  ?remaining.join('\n')
+  :field.value+(field.value?'\n':'')+phrase
  field.scrollTop=field.scrollHeight
  v.n=field.value
  syncHoliday()
