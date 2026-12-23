@@ -1,4 +1,4 @@
-body{background:#f3f6f9;color:#192f46;font:14px/1.5 "Malgun Gothic",Arial,sans-serif}
+body{color:#192f46;font:14px/1.5 "Malgun Gothic",Arial,sans-serif}
 .mast,.brand,.workspace{display:flex;align-items:center}
 .mast{background:white;border-bottom:1px solid #dce4ea;padding:0 max(4vw,calc((100vw - 1520px)/2));gap:22px;flex-wrap:wrap}
 .brand{font-size:18px;color:inherit;font-weight:bold;text-decoration:none;gap:9px}
