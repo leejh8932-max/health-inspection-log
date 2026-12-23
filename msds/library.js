@@ -46,12 +46,12 @@ function show(){
   detail.append(make('small',(x.signal||'신호어 미선택')+' · 유해위험 '+x.H.length+'개 · 예방조치 '+x.P.length+'개'))
   card.append(row,make('small',x.product+' / '+(x.supplier||'공급자 미입력')+' · '+r.saved),detail)
   load.onclick=()=>{
-   if(used(current())&&!confirm((state.index+1)+'번 칸을 “'+r.name+'” 표지로 교체할까요?'))return
+   if(used(current())&&!confirm((poster?'현재 표지를 “':(state.index+1)+'번 칸을 “')+r.name+'” 표지로 교체할까요?'))return
    state.items[state.index]=structuredClone(x);full=false;render();$('library').close()
    $('product').scrollIntoView({block:'center'})
   }
   del.onclick=()=>{
-   if(!confirm('보관함에서 “'+r.name+'” 표지를 삭제할까요? 작성 중인 칸은 유지됩니다.'))return
+   if(!confirm('보관함에서 “'+r.name+'” 표지를 삭제할까요? 작성 중인 표지는 유지됩니다.'))return
    if(read()&&write(records.filter(v=>v.name!==r.name)))show()
   }
   list.append(card)
@@ -60,7 +60,7 @@ function show(){
 }
 $('libraryBtn').onclick=()=>{
  if(!read())return
- $('lookup').value='';notice('');$('dest').textContent=(state.index+1)+'번 칸에 불러오기';show();$('library').showModal()
+ $('lookup').value='';notice('');$('dest').textContent=poster?'현재 표지로 불러오기':(state.index+1)+'번 칸에 불러오기';show();$('library').showModal()
 }
 $('lookup').oninput=show
 $('downloadLabels').onclick=()=>{
