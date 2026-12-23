@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>MSDS 경고표지 · 폼텍 3118</title>
+<!doctype html><html lang="ko"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>MSDS 경고표지 · 폼텍 3118 / A4</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#ced6df;color:#192f46;font:14px/1.5 'Malgun Gothic',system-ui,sans-serif;letter-spacing:-.3px}
 header,.row,.tools,nav,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header{background:white;padding:16px 4%;gap:14px}header b{font-size:18px}header svg{width:28px;stroke:#008574;stroke-width:1.8;fill:none}i{flex:1}small,.hint{font-size:13px;color:#546a7c}.badge{color:#006d61;background:#e3f6f2;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:bold}main{width:min(94%,1440px);margin:20px auto 60px}h1,h2,h3,p{margin:0}h1{font-size:25px}h2{font-size:17px}h3{font-size:14px}button,input,textarea,select{border:1px solid #cbd6e1;background:white;color:inherit;border-radius:7px;font:inherit;padding:9px 12px;min-width:0}button{cursor:pointer;font-size:13px;font-weight:bold}button:hover{border-color:#008574}button:focus-visible,input:focus,textarea:focus,select:focus{outline:2px solid #10a492}button:disabled{opacity:.48;cursor:default}.primary,.primary:hover{color:white;background:#007e70;border-color:#007e70}button[aria-pressed=true]{color:#00695c;background:#e8f7f3;border-color:#008575;box-shadow:inset 0 0 0 1px #008575}
@@ -18,20 +18,33 @@ nav{background:white;gap:6px}nav button{flex:1;overflow:hidden;text-overflow:ell
 .pins{max-height:147px}
 .pinRow{min-height:49px}
 .list:focus-visible,.pins:focus-visible{outline:2px solid #008575;outline-offset:2px}
+ .formats{gap:3px;background:#fff;border-radius:9px;padding:3px}
+.formats button{border-color:transparent}
+.sheet.poster .label{left:0!important;top:0!important;width:210mm;height:297mm;padding:12mm;outline:none}
+.poster .title{font-size:40pt;padding-bottom:5mm}
+.poster .icons{gap:2mm;margin:3mm 0}
+.poster .icons img{width:58mm;height:58mm}
+.poster .icons.many img{width:43mm;height:43mm}
+.poster .icons.more img{width:34mm;height:34mm}
+.poster .signal{font-size:48pt;margin:3mm 0 6mm}
+.poster .copy{font-size:22pt}
+.poster .copy b{margin:5mm 0 1.5mm}
+.poster .copy div{padding-left:7mm;text-indent:-7mm}
+.poster .supplier{font-size:20pt;margin-top:7mm;padding-top:3mm;border-top-width:.5mm}
 </style>
 <header><a href="../" title="업무 홈으로"><svg viewBox="0 0 24 24"><path d="M12 2L3 6V13Q4 19 12 22Q20 19 21 13V6ZM12 7V16M8 11H16"/></svg><b>안전보건관리</b></a><i></i><small id=status>이 브라우저에 임시 저장</small><button id=sample>양식 예시 보기</button></header>
-<main id="msds"><div class=row><h1>MSDS 경고표지</h1><span>폼텍 3118　·　A4 4칸</span><i></i><button id=saveLabel>현재 표지 저장</button><button id=libraryBtn class=chip>내 경고표지</button><button id=jump>미리보기 ↓</button><button id=print class=primary>인쇄 / PDF 저장</button></div>
+<main id="msds"><div class=row><h1>MSDS 경고표지</h1><div class="row formats" role="group" aria-label="인쇄 형식"><button id=labelsMode aria-pressed=true>폼텍 3118 · 4칸</button><button id=posterMode aria-pressed=false>A4 한 장 크게</button></div><i></i><button id=saveLabel>현재 표지 저장</button><button id=libraryBtn class=chip>내 경고표지</button><button id=jump>미리보기 ↓</button><button id=print class=primary>인쇄 / PDF 저장</button></div>
 <div class=layout><article>
-<section><div class="row"><h2>라벨 위치</h2><i></i><small>왼쪽 위부터 가로 순서</small></div><nav id=positions></nav><div class=tools><button id=all>네 칸에 복사</button><button id=next>다음 칸에 복사</button><i></i><button id=clear>새로 작성 · 이 칸 비우기</button></div></section>
+<section><div class="row"><h2>라벨 위치</h2><i></i><small id=positionHint>왼쪽 위부터 가로 순서</small></div><nav id=positions></nav><div class=tools><button id=all>네 칸에 복사</button><button id=next>다음 칸에 복사</button><i></i><button id=clear>새로 작성 · 이 칸 비우기</button></div></section>
 <section><h2><span class=step>01</span>제품 정보</h2><div class=fields><label>제품명 / 물질명<input id=product placeholder="MSDS에 기재된 제품명"></label><label>신호어<select id=signal><option value="">선택</option><option>위험</option><option>경고</option><option>해당 없음</option></select></label><label class=wide>공급자 정보<textarea id=supplier rows=2 placeholder="공급자명, 주소, 긴급전화번호 등"></textarea></label></div></section>
 <section><h2><span class=step>02</span>GHS 그림문자 <small id=chosen></small></h2><div id=icons class=symbols></div></section>
 <section id=H></section><section id=P></section>
 </article>
 <aside id=preview><div class=bar><h2>인쇄 미리보기</h2><i></i><button class=small id=one>현재 라벨</button><button class=small id=four>A4 전체</button></div>
 <div class=stage><div class=zoom></div></div>
-<div class=foot><div class=row><b id=which></b><i></i><small>99.1 × 140 mm</small></div><p id=message class=warn></p>
+<div class=foot><div class=row><b id=which></b><i></i><small id=dimensions>99.1 × 140 mm</small></div><p id=message class=warn></p>
 <p class=hint>제품의 최신 MSDS 제2항에서 그림문자·신호어·문구를, 제1항에서 공급자 정보를 확인하세요. 예시는 분류 검증을 거치지 않았습니다.</p>
-<details><summary>인쇄 위치 보정 · mm</summary><div class=fields><label>가로 이동<input id=dx type=number step=.1 min=-4 max=4 value=0></label><label>세로 이동<input id=dy type=number step=.1 min=-6 max=6 value=0></label></div><small>양수는 오른쪽·아래쪽으로 이동합니다. 일반 용지에 먼저 시험 인쇄하세요.</small></details>
+<details id=adjustments><summary>인쇄 위치 보정 · mm</summary><div class=fields><label>가로 이동<input id=dx type=number step=.1 min=-4 max=4 value=0></label><label>세로 이동<input id=dy type=number step=.1 min=-6 max=6 value=0></label></div><small>양수는 오른쪽·아래쪽으로 이동합니다. 일반 용지에 먼저 시험 인쇄하세요.</small></details>
 </div></aside></div></main>
 <dialog id=confirmPrint><h2>경고표지 출력 확인</h2><p id=summary></p><p>Edge에서 A4 세로, 실제 크기 100%, 여백 없음으로 설정하고 머리글과 바닥글을 끄세요.</p><label><input type=checkbox id=verify> 각 제품의 최신 MSDS와 모든 표시 사항을 대조했습니다.</label><p class=hint>이 도구는 화학물질의 위험성을 자동 판정하지 않습니다.</p><div class=row><button onclick="this.closest('dialog').close()">취소</button><i></i><button class=primary id=go disabled>인쇄하기</button></div></dialog>
 <div id=printout></div>
@@ -43,7 +56,7 @@ header a{display:flex;align-items:center;gap:8px;text-decoration:none;color:inhe
 #msds #folderPanel details{margin:5px 0 0}
 @media(max-width:600px){header{gap:6px}header small{order:4;width:100%}}
 </style>
-<script src="../folder.js?v=msds1"></script><script src="editor.js?v=4"></script><style>
+<script src="../folder.js?v=msds1"></script><script src="editor.js?v=5"></script><style>
 #library{width:min(94%,660px)}#savedList{max-height:48vh;overflow:auto;margin:12px 0}.savedCard{border:1px solid #dbe4ea;border-radius:10px;padding:12px;margin-bottom:8px;overflow-wrap:anywhere}.savedCard img{width:32px;height:32px}.savedCard>small{display:block;margin:7px 0}.savedCard b{max-width:60%}#libStatus{color:#00766a}#library .hint{margin:10px 0}#naming input{margin-bottom:14px}
 </style>
 <dialog id=naming><form><h2>현재 경고표지 저장</h2><p class=hint>선택한 라벨 한 칸을 보관합니다. 공급자별로 이름을 다르게 지정할 수 있습니다.</p><label>저장 이름<input id=saveName required maxlength=180></label><div class=row><i></i><button type=button onclick="this.closest('dialog').close()">취소</button><button class=primary>저장</button></div></form></dialog>

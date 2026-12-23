@@ -148,44 +148,62 @@ function label(r,i){
  el.append(title,icons,signal,copy,supplier)
  return el
 }
+let poster=false
+function setFormat(large){
+ poster=large
+ $('posterMode').setAttribute('aria-pressed',large)
+ $('labelsMode').setAttribute('aria-pressed',!large)
+ for(const id of ['one','four','adjustments','all','next'])$(id).hidden=large
+ $('dimensions').textContent=large?'210 × 297 mm':'99.1 × 140 mm'
+ $('positionHint').textContent=large?'선택한 한 칸만 A4 크기로 인쇄합니다.':'왼쪽 위부터 가로 순서'
+ preview()
+}
+$('posterMode').onclick=()=>setFormat(true)
+$('labelsMode').onclick=()=>setFormat(false)
 function fit(el){
  if(el.classList.contains('blank'))return true
  const end=el.lastChild
- const fits=()=>end.offsetTop+end.offsetHeight<=el.clientHeight-15&&el.scrollWidth<=el.clientWidth+1
- for(let n=10;!fits()&&n>=8;n-=.25){
+ const fits=()=>end.offsetTop+end.offsetHeight<=el.clientHeight-(poster?46:15)&&el.scrollWidth<=el.clientWidth+1
+ for(let n=poster?22:10;!fits()&&n>=(poster?14:8);n-=.25){
   el.querySelector('.copy').style.fontSize=n+'pt'
-  end.style.fontSize=n+'pt'
+  end.style.fontSize=Math.min(n,20)+'pt'
  }
  return fits()
 }
 function preview(){
  const zoom=document.querySelector('.zoom'),sheet=make('div','','sheet')
  $('printout').replaceChildren(sheet)
- state.items.forEach((r,i)=>sheet.append(label(r,i)))
+ sheet.classList.toggle('poster',poster)
+ if(poster)sheet.append(label(current(),state.index))
+ else state.items.forEach((r,i)=>sheet.append(label(r,i)))
  const stage=zoom.parentNode
  zoom.replaceChildren(sheet);errors=[]
- Array.from(sheet.children).forEach((el,i)=>{
+ Array.from(sheet.children).forEach((el,index)=>{
+  const i=poster?state.index:index
   const r=state.items[i]
   if(!fit(el))errors.push((i+1)+'번 내용이 칸을 넘습니다. 문구와 인쇄 규격을 확인하세요.')
   if(used(r)&&(!r.product.trim()||!r.supplier.trim()||!r.signal||!r.icons.length||!r.H.length||!r.P.length))errors.push((i+1)+'번의 제품 정보, 신호어, 그림문자와 두 종류의 문구를 확인하세요.')
  })
- const target=full?sheet.cloneNode(true):sheet.children[state.index].cloneNode(true)
+ if(poster&&!used(current()))errors.push((state.index+1)+'번 칸이 비어 있습니다. 출력할 표지를 선택하세요.')
+ const target=poster||full?sheet.cloneNode(true):sheet.children[state.index].cloneNode(true)
  $('printout').append(sheet)
- if(!full){target.style.left=target.style.top='0';if(!used(current()))target.textContent='제품 정보를 입력하세요'}
+ if(poster&&!used(current()))target.firstChild.textContent="출력할 표지를 선택하세요"
+ if(!poster&&!full){target.style.left=target.style.top='0';if(!used(current()))target.textContent='제품 정보를 입력하세요'}
  zoom.replaceChildren(target)
  const scale=Math.min((stage.clientWidth-34)/target.offsetWidth,Math.max(410,innerHeight-420)/target.offsetHeight)
  zoom.style.width=target.offsetWidth*scale+'px';zoom.style.height=target.offsetHeight*scale+'px';target.style.transform='scale('+scale+')'
  $('one').setAttribute('aria-pressed',!full);$('four').setAttribute('aria-pressed',full)
- $('which').textContent=(full?'A4 전체':(state.index+1)+'번 라벨')+'　·　'+state.items.filter(used).length+' / 4칸'
+ $('which').textContent=poster?'A4 한 장 · '+(state.index+1)+'번 라벨':(full?'A4 전체':(state.index+1)+'번 라벨')+'　·　'+state.items.filter(used).length+' / 4칸'
  const msg=errors[0]||(!state.items.some(used)?'인쇄할 라벨이 없습니다.':current().example?'예시에서 시작한 라벨입니다. 실제 제품 정보와 대조하세요.':'')
  $('message').hidden=!msg;$('message').textContent=msg
 }
 $('one').onclick=()=>{full=false;preview()};$('four').onclick=()=>{full=true;preview()}
 $('jump').onclick=()=>$('preview').scrollIntoView({behavior:'smooth'})
 $('print').onclick=()=>{
- full=true;preview()
+ if(!poster)full=true
+ preview()
  if(errors.length||!state.items.some(used))return alert(errors.join('\n')||'인쇄할 라벨이 없습니다.')
- $('summary').textContent='출력 위치　'+state.items.map((r,i)=>used(r)?(i+1)+'번 '+r.product:'').filter(Boolean).join(' / ')+' · 빈 칸은 출력하지 않습니다.'
+ $('summary').textContent=poster?'A4 한 장 크게 · '+(state.index+1)+'번 '+current().product+'만 출력합니다.':'출력 위치　'+state.items.map((r,i)=>used(r)?(i+1)+'번 '+r.product:'').filter(Boolean).join(' / ')+' · 빈 칸은 출력하지 않습니다.'
  $('verify').checked=false;$('go').disabled=true;$('confirmPrint').showModal()
 }
 $('verify').onchange=()=>$('go').disabled=!$('verify').checked
