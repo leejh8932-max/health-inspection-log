@@ -10,6 +10,7 @@ nav{background:white;gap:6px}nav button{flex:1;overflow:hidden;text-overflow:ell
 @media(max-width:950px){.layout{grid-template-columns:1fr}aside{position:static}.symbols{grid-template-columns:repeat(5,minmax(0,1fr))}section,.bar{padding:14px}.symbols img{width:42px;height:42px}.symbols button{font-size:11px}.fields{grid-template-columns:1fr 96px}nav{display:grid;grid-template-columns:1fr 1fr}nav button{width:100%}.stage{padding:9px}}
 @page{size:A4 portrait;margin:0}
 @media print{body{background:white;margin:0}body>*{display:none!important}body.ready #printout{display:block!important}body:not(.ready):after{content:'경고표지 페이지의 인쇄 버튼에서 MSDS 대조 확인 후 출력하세요.'}.sheet{print-color-adjust:exact}}
+.pinPanel{background:#f3f8f8;border:1px solid #d3e4e2;border-radius:8px;padding:10px 12px}.pinPanel summary{color:#08695f}.pinPanel p{margin:8px 0}.pinRow{display:flex;align-items:center;gap:5px;padding:8px 0;border-top:1px solid #dce6e5}.pinRow span{flex:1;overflow-wrap:anywhere;min-width:0}.pinRow button{font-size:12px;padding:5px 7px}.line small{flex:none}
 </style>
 <header><a href="../" title="업무 홈으로"><svg viewBox="0 0 24 24"><path d="M12 2L3 6V13Q4 19 12 22Q20 19 21 13V6ZM12 7V16M8 11H16"/></svg><b>안전보건관리</b></a><i></i><small id=status>이 브라우저에 임시 저장</small><button id=sample>양식 예시 보기</button></header>
 <main id="msds"><div class=row><h1>MSDS 경고표지</h1><span>폼텍 3118　·　A4 4칸</span><i></i><button id=saveLabel>현재 표지 저장</button><button id=libraryBtn class=chip>내 경고표지</button><button id=jump>미리보기 ↓</button><button id=print class=primary>인쇄 / PDF 저장</button></div>
@@ -35,7 +36,7 @@ header a{display:flex;align-items:center;gap:8px;text-decoration:none;color:inhe
 #msds #folderPanel details{margin:5px 0 0}
 @media(max-width:600px){header{gap:6px}header small{order:4;width:100%}}
 </style>
-<script src="../folder.js?v=msds1"></script><script src="editor.js?v=3"></script><style>
+<script src="../folder.js?v=msds1"></script><script src="editor.js?v=4"></script><style>
 #library{width:min(94%,660px)}#savedList{max-height:48vh;overflow:auto;margin:12px 0}.savedCard{border:1px solid #dbe4ea;border-radius:10px;padding:12px;margin-bottom:8px;overflow-wrap:anywhere}.savedCard img{width:32px;height:32px}.savedCard>small{display:block;margin:7px 0}.savedCard b{max-width:60%}#libStatus{color:#00766a}#library .hint{margin:10px 0}#naming input{margin-bottom:14px}
 </style>
 <dialog id=naming><form><h2>현재 경고표지 저장</h2><p class=hint>선택한 라벨 한 칸을 보관합니다. 공급자별로 이름을 다르게 지정할 수 있습니다.</p><label>저장 이름<input id=saveName required maxlength=180></label><div class=row><i></i><button type=button onclick="this.closest('dialog').close()">취소</button><button class=primary>저장</button></div></form></dialog>

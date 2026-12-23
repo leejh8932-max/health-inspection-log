@@ -35,19 +35,51 @@ function setIcons(){
 }
 for(const k of ['H','P']){
  const section=$(k)
- section.innerHTML='<h2><span class=step>'+(k==='H'?'03</span>유해·위험문구':'04</span>예방조치문구')+' <small></small></h2><div class=row><input type=search style="flex:1" placeholder="문구 검색"><button>선택 해제</button></div><div class=list></div><div class=add><input placeholder="MSDS 원문 직접 입력"><button>추가 및 선택</button></div><p class=hint>★ 즐겨찾기는 위에 표시됩니다. 인쇄 순서는 선택한 순서입니다.</p>'
- const search=section.querySelector('input'),input=section.querySelector('.add input')
+ section.innerHTML='<h2><span class=step>'+(k==='H'?'03</span>유해·위험문구':'04</span>예방조치문구')+' <small></small></h2><div class=row><input type=search style="flex:1" placeholder="문구 검색"><button>선택 해제</button></div><details class="pinPanel"><summary>고정 문구 관리</summary><div class=add><input placeholder="자주 쓰는 MSDS 문구 입력"><button class=chip>고정 추가</button></div><p class=hint>고정한 문구는 위에 표시됩니다. 인쇄하려면 체크하세요.</p><div class=pins></div></details><div class=list></div><div class=add><input placeholder="MSDS 원문 직접 입력"><button>추가 및 선택</button></div><p class=hint>☆를 누르면 상단에 고정되고 ★를 다시 누르면 해제됩니다. 인쇄 순서는 선택한 순서입니다.</p>'
+ const search=section.querySelector('input'),input=section.querySelector('.list + .add input')
+ const pin=section.querySelector('.pinPanel input'),savePin=section.querySelector('.pinPanel button')
+ savePin.onclick=()=>{
+  const s=pin.value.trim()
+  if(!s)return pin.focus()
+  if(!common[k].includes(s)&&!state.custom[k].includes(s))state.custom[k].push(s)
+  if(!state.fav[k].includes(s))state.fav[k].push(s)
+  search.value=pin.value='';phrases(k);persist();pin.focus()
+ }
+ pin.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)savePin.click()}
  search.oninput=()=>phrases(k)
  section.querySelector('button').onclick=()=>{current()[k]=[];phrases(k);refresh()}
- section.querySelector('.add button').onclick=()=>{
+ section.querySelector('.list + .add button').onclick=()=>{
   const s=input.value.trim();if(!s)return
   if(![...common[k],...state.custom[k]].includes(s))state.custom[k].push(s)
   if(!current()[k].includes(s))current()[k].push(s)
   search.value=input.value='';phrases(k);refresh()
  }
- input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)section.querySelector('.add button').click()}
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)section.querySelector('.list + .add button').click()}
+}
+function removeCustom(k,s){
+ if(!confirm('내 문구 목록에서 삭제할까요? 작성 중인 라벨과 보관함의 내용은 유지됩니다.'))return
+ state.custom[k]=state.custom[k].filter(v=>v!==s)
+ state.fav[k]=state.fav[k].filter(v=>v!==s)
+ phrases(k);persist()
+}
+function pinList(k){
+ const pane=$(k).querySelector('.pinPanel'),pins=pane.querySelector('.pins')
+ pane.querySelector('summary').textContent='고정 문구 관리 · '+state.fav[k].length+'개'
+ pins.replaceChildren()
+ for(const s of new Set([...state.fav[k],...state.custom[k]])){
+  const row=make('div','','pinRow'),active=state.fav[k].includes(s)
+  const button=make('button',active?'★ 고정 해제':'☆ 고정')
+  button.onclick=()=>{toggle(state.fav[k],s);phrases(k);persist()}
+  row.append(make('span',s),button)
+  if(state.custom[k].includes(s)){
+   const del=make('button','삭제')
+   del.onclick=()=>removeCustom(k,s);row.append(del)
+  }
+  pins.append(row)
+ }
 }
 function phrases(k){
+ pinList(k)
  const sec=$(k),list=sec.querySelector('.list'),q=sec.querySelector('input').value.trim().toLowerCase()
  list.replaceChildren()
  sec.querySelector('small').textContent=current()[k].length+'개 선택'
@@ -55,13 +87,15 @@ function phrases(k){
  for(const s of values){
   if(!s.toLowerCase().includes(q))continue
   const line=make('div','','line'),label=make('label'),check=make('input'),starred=state.fav[k].includes(s),star=make('button',starred?'★':'☆',starred?'fav':'')
-  star.title=starred?'즐겨찾기 해제':'즐겨찾기 추가';star.onclick=()=>{toggle(state.fav[k],s);phrases(k);persist()}
+  star.title=starred?'고정 해제':'상단 고정';star.setAttribute('aria-label',star.title+' · '+s);star.onclick=()=>{toggle(state.fav[k],s);phrases(k);persist()}
   check.type='checkbox';check.checked=current()[k].includes(s)
-  check.onchange=()=>{toggle(current()[k],s);sec.querySelector('small').textContent=current()[k].length+'개 선택';refresh()}
+  check.onchange=()=>{toggle(current()[k],s);if(!common[k].includes(s)&&!state.custom[k].includes(s))phrases(k);sec.querySelector('small').textContent=current()[k].length+'개 선택';refresh()}
   label.append(check,s);line.append(label,star)
   if(state.custom[k].includes(s)){
    const del=make('button','×');del.title='직접 등록한 문구 삭제'
-   del.onclick=()=>{if(state.items.some(r=>r[k].includes(s)))return alert('사용 중인 라벨에서 이 문구를 해제한 후 삭제하세요.');toggle(state.custom[k],s);state.fav[k]=state.fav[k].filter(v=>v!==s);phrases(k);persist()};line.append(del)
+   del.onclick=()=>removeCustom(k,s);line.append(del)
+  }else if(!common[k].includes(s)){
+   line.append(make('small','현재 라벨'))
   }
   list.append(line)
  }
