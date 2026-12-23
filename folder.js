@@ -1,7 +1,10 @@
 (()=>{
  'use strict'
  const rootName='안전보건관리업무_자료',ledgerKey='safety-expense-ledger-v1'
- const home=!document.querySelector('main.ui,#metrics,#sheets')
+ const msdsKey='msds-label-library-v1',msdsFile='MSDS_경고표지.json'
+ const validRecord=window.validMsdsRecord=r=>r&&typeof r.name==='string'&&r.name.trim()&&typeof r.saved==='string'&&r.label&&['product','supplier','signal'].every(k=>typeof r.label[k]==='string')&&r.label.product.trim()&&['','위험','경고','해당 없음'].includes(r.label.signal)&&['H','P'].every(k=>Array.isArray(r.label[k])&&r.label[k].every(x=>typeof x==='string'))&&Array.isArray(r.label.icons)&&r.label.icons.every(n=>Number.isInteger(n)&&n>=0&&n<9)
+ const validMsds=data=>data?.format===msdsKey&&Array.isArray(data.records)&&data.records.every(validRecord)&&new Set(data.records.map(r=>r.name)).size===data.records.length
+ const home=!document.querySelector('main.ui,#metrics,#sheets,#msds')
  const box=document.createElement('div')
  box.id='folderPanel'
  const style=document.createElement('style')
@@ -82,6 +85,14 @@
    const raw=localStorage.getItem(ledgerKey)
    if(raw)await write(dir,'관리비장부.json',JSON.parse(raw))
   }
+  if(kind==='all'||kind==='msds'){
+   const raw=localStorage.getItem(msdsKey)
+   if(raw){
+    const data={format:msdsKey,records:JSON.parse(raw)}
+    if(!validMsds(data))throw Error('보관함 형식 오류')
+    await write(dir,msdsFile,data)
+   }
+  }
   if(kind==='all'||kind==='photo'){
    for(const k of key?[key]:await albums('getAllKeys')){
     const data=await albums('get',k)
@@ -153,7 +164,13 @@
   const h=files.includes('보건점검일지.json')?await readJSON(dir,'보건점검일지.json'):null
   const l=files.includes('관리비장부.json')?await readJSON(dir,'관리비장부.json'):null
   const photos=files.filter(n=>n.startsWith('사진대지_')&&n.endsWith('.json'))
-  if(!h&&!l&&!photos.length)return
+  const msds=files.includes(msdsFile)?await readJSON(dir,msdsFile):null
+  if(files.includes(msdsFile)&&!validMsds(msds))throw Error()
+  const oldMsds=localStorage.getItem(msdsKey)
+  if(msds&&oldMsds&&JSON.stringify(msds.records)!==oldMsds){
+   alert('경고표지 보관함이 서로 다릅니다. 연결을 중단했습니다. 보관함을 먼저 내보낸 뒤 홈에서 복원하거나 새 폴더를 선택하세요.');return false
+  }
+  if(!h&&!l&&!photos.length&&!msds)return
   if(h&&(!Array.isArray(h.base)||h.base.length!==6||!h.logs||Object.entries(h.logs).some(([k,v])=>!/^\d{4}-\d\d-\d\d$/.test(k)||v.r.length!==23||v.p.length!==4)))throw Error()
   if(l&&(!l.books||!l.books[l.month]||Object.values(l.books).some(b=>!Array.isArray(b.rows))))throw Error()
   const oldH=await diary('get','all'),oldL=localStorage.getItem(ledgerKey)
@@ -168,8 +185,9 @@
    if(old&&JSON.stringify(old)!==JSON.stringify(a)){alert('업체 사진대지가 다릅니다. 덮어쓰지 않고 연결을 중단합니다.');return false}
    if(!old)missing.push(file)
   }
-  if((h&&!oldH)||(l&&!oldL)||missing.length){
+  if((msds&&!oldMsds)||(h&&!oldH)||(l&&!oldL)||missing.length){
    if(!confirm('선택한 폴더에서 브라우저에 없는 업무 자료를 복구할까요? 신뢰하는 본인의 폴더인지 확인하세요.'))return false
+   if(msds&&!oldMsds)localStorage.setItem(msdsKey,JSON.stringify(msds.records))
    if(l&&!oldL)localStorage.setItem(ledgerKey,JSON.stringify(l))
    if(h&&!oldH)await diary('put',h,'all')
    for(const file of missing){const a=await readJSON(dir,file);await albums('put',a,[a.month,a.vendor])}
@@ -180,7 +198,7 @@
   let reload=false
   try{
    const parent=await showDirectoryPicker(mode)
-   if(!confirm('선택한 폴더에 일지·장부·사진을 저장합니다. 이 폴더에 접근 가능한 사람도 자료를 볼 수 있습니다. 진행할까요?'))return
+   if(!confirm('선택한 폴더에 일지·장부·사진·경고표지 보관함을 저장합니다. 이 폴더에 접근 가능한 사람도 자료를 볼 수 있습니다. 진행할까요?'))return
    busy=true;el('Pick').disabled=true
    display('폴더 확인 중…')
    const dir=parent.name===rootName?parent:await parent.getDirectoryHandle(rootName,{create:true})
@@ -217,7 +235,7 @@
   panel.innerHTML=`<div class="diskrow" style="border-top:1px solid #dce8e6;margin-top:12px;padding-top:12px">
    <button id="diskImport">백업 일괄 불러오기</button>
    <input hidden type="file" multiple accept=".json" id="diskFiles">
-   <output role="status">일지·관리비장부·업체별 사진대지 JSON 파일을 Ctrl 또는 Shift로 여러 개 선택하세요.</output>
+   <output role="status">일지·관리비장부·업체별 사진대지·MSDS 보관함 JSON 파일을 Ctrl 또는 Shift로 여러 개 선택하세요.</output>
   </div>`
   box.querySelector('details').before(panel)
   const status=panel.querySelector('output')
@@ -234,13 +252,16 @@
     await navigator.locks.request('safety-folder-write',async()=>{
      const linked=await conf('get','active')
      const photos=new Map(),books={}
-     let h,month
+     let h,month,msds
      for(const file of selected){
       status.textContent=file.name+' 확인 중…'
       let data
       try{data=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}catch{}
       if(data?.format==='safety-folder-1')continue
-      if(validDiary(data)){
+      if(validMsds(data)){
+       if(msds)throw Error('경고표지 보관함은 한 파일만 선택하세요.')
+       msds=data.records
+      }else if(validDiary(data)){
        if(h)throw Error('일지 백업은 최신 파일 한 개만 선택하세요.')
        h=data
       }else if(valid(data)){
@@ -255,12 +276,14 @@
        photos.set(k,data)
       }else throw Error(file.name+' 파일의 형식을 확인하세요.')
      }
-     if(!h&&!month&&!photos.size)throw Error('복원할 업무 파일이 없습니다.')
+     if(!h&&!month&&!photos.size&&!msds)throw Error('복원할 업무 파일이 없습니다.')
+     const oldMsds=msds&&localStorage.getItem(msdsKey)
      const oldH=h&&await diary('get','all')
      const raw=month&&localStorage.getItem(ledgerKey)
      const oldBooks=raw?JSON.parse(raw).books:{}
      const keys=new Set(photos.size?(await albums('getAllKeys')).map(k=>JSON.stringify(k)):[])
      const lines=['다른 업무 탭을 닫고 본인의 백업인지 확인하세요.']
+     if(msds)lines.push('MSDS 경고표지 '+msds.length+'건 · '+(oldMsds?'기존 보관함 전체 교체 (추가만 하려면 내 경고표지에서 가져오기)':'보관함 복원'))
      if(h)lines.push('보건점검일지 '+Object.keys(h.logs).length+'일 · '+(oldH?'기존 일지와 설정 전체 교체':'설정 포함'))
      if(month)lines.push('관리비장부 '+Object.keys(books).length+'개월 · 같은 달 '+Object.keys(books).filter(m=>oldBooks[m]).length+'개월 교체')
      if(photos.size)lines.push('업체별 사진대지 '+photos.size+'건 · 같은 월·업체 '+[...photos.keys()].filter(k=>keys.has(k)).length+'건 교체')
@@ -268,8 +291,9 @@
      if(linked)lines.push('연결된 폴더에도 변경 사항이 저장됩니다.')
      if(!confirm(lines.join('\n')+'\n\n불러올까요?')){status.textContent='불러오기를 취소했습니다.';return}
      status.textContent='자료를 저장하고 있습니다. 창을 닫지 마세요.'
-     let wroteDiary=false,wroteBooks=false
+     let wroteMsds=false,wroteDiary=false,wroteBooks=false
      try{
+      if(msds){localStorage.setItem(msdsKey,JSON.stringify(msds));wroteMsds=true}
       if(month){
        localStorage.setItem(ledgerKey,JSON.stringify({month,books:{...oldBooks,...books}}))
        wroteBooks=true
@@ -277,12 +301,14 @@
       if(h){await diary('put',h,'all');wroteDiary=true}
       if(photos.size)await writePhotos(await photoDB,photos)
      }catch{
+      if(wroteMsds)oldMsds?localStorage.setItem(msdsKey,oldMsds):localStorage.removeItem(msdsKey)
       if(wroteBooks)raw?localStorage.setItem(ledgerKey,raw):localStorage.removeItem(ledgerKey)
       if(wroteDiary)await (oldH?diary('put',oldH,'all'):diary('delete','all'))
       throw Error('저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.')
      }
      status.textContent='✓ 브라우저에 복원 완료 · '+summary
      if(linked){
+      if(msds)schedule('msds')
       if(h)schedule('health')
       if(month)schedule('ledger')
       for(const a of photos.values())schedule('photo',[a.month,a.vendor])
