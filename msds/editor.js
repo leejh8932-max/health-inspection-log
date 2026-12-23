@@ -9,7 +9,7 @@ const sample=()=>({...empty(),product:'포틀랜드 시멘트(1종)',supplier:'�
 const storageKey='msds-formtec-draft-1'
 let state={items:Array.from({length:4},empty),index:0,custom:{H:[],P:[]},fav:{H:[],P:[]},dx:0,dy:0}
 try{state=JSON.parse(localStorage.getItem(storageKey))||state}catch{}
-let full=false,errors=[]
+let full=true,errors=[]
 const current=()=>state.items[state.index]
 const used=r=>r.product.trim()||r.supplier.trim()||r.signal||r.icons.length||r.H.length||r.P.length
 const persist=()=>{try{localStorage.setItem(storageKey,JSON.stringify(state));$('status').textContent='✓ 이 브라우저에 임시 저장됨'}catch{$('status').textContent='저장 공간 확인 필요'}}
