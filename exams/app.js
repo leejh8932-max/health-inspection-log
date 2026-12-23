@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),key='safety-
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
 const date=d=>d.toISOString().slice(0,10),today=date(new Date(Date.now()+32400000)),day=n=>date(new Date(Date.parse(today)+86400000*n))
 function seed(){
- const firms=['원청사','협력사'],jobs=['품질관리','장비기사','용접공','형틀공'],risks=['소음','진동','자외선','기타광물성분진','용접흄']
+ const firms=['우미건설','협력사'],jobs=['품질관리','장비기사','용접공','형틀공'],risks=['소음','진동','자외선','기타광물성분진','용접흄']
  const defaults=[[0,2,3],[0,1],[0,2,4],[0,3]].map(a=>a.map(j=>risks[j]))
  const people=[]
  return {firms,jobs,defaults,risks,people,months:[6,12],clinics:[]}
@@ -12,7 +12,19 @@ let db,tab=0,filter=0,firm='',query=''
 try{db=JSON.parse(localStorage.getItem(key))}catch{}
 db??=seed()
 db.excluded??=[]
-function save(){try{localStorage.setItem(key,JSON.stringify(db))}catch{$('#storage').textContent='저장 실패 · 현재 화면에서만 유지됩니다'}dlg.close();render()}
+function groupFor(name){
+ const clean=String(name||'').normalize('NFKC').replace(/\s+/g,'').replace(/^(?:주식회사|\(주\))|(?:주식회사|\(주\))$/g,'')
+ return clean==='우미건설'||clean==='원청사'?1:2
+}
+function syncGroups(){
+ db.firms=[...new Set(['우미건설',...db.firms.filter(x=>x!=='원청사')])]
+ for(const p of [...db.people,...db.excluded]){
+  if(p.firm==='원청사')p.firm='우미건설'
+  if(p.firm)p.group=groupFor(p.firm)
+ }
+}
+syncGroups()
+function save(){syncGroups();try{localStorage.setItem(key,JSON.stringify(db))}catch{$('#storage').textContent='저장 실패 · 현재 화면에서만 유지됩니다'}dlg.close();render()}
 const last=p=>p.history.at(-1)||{},active=p=>!p.end||p.end>today
 function examStatus(p){let e=last(p);return !active(p)?5:!e.next||e.type===types[3]?3:e.next<today?1:e.next<=day(30)?2:4}
 const opt=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')
@@ -24,11 +36,11 @@ function render(){
  $('nav').innerHTML=tabs.map((x,i)=>button(x,`go(${i})`,tab===i?'active':'')).join('')
  if(tab===4)return excludedPage()
  const all=db.people.filter(active),num=(a,n)=>a.filter(p=>examStatus(p)===n).length
- main.innerHTML=`<div class=row><h1>${['근로자건강검진(미완성)','원청사 관리대장','협력사 관리대장','기초정보 설정'][tab]}</h1><i></i>${tab===3?button('테스트 데이터 초기화','resetDemo()'):button('MyKosha 엑셀','roster()')+(tab!==1?button('협력사 일괄 등록','bulk()'):'')+button('＋ 근로자 등록','edit()','primary')}</div>`
+ main.innerHTML=`<div class=row><h1>${['근로자건강검진(미완성)','원청사 관리대장 · 우미건설','협력사 관리대장','기초정보 설정'][tab]}</h1><i></i>${tab===3?button('테스트 데이터 초기화','resetDemo()'):button('MyKosha 엑셀','roster()')+(tab!==1?button('협력사 일괄 등록','bulk()'):'')+button('＋ 근로자 등록','edit()','primary')}</div>`
  if(tab===3)return settings()
  if(!tab)main.innerHTML+=`<p>${today.replaceAll('-','. ')} 기준　·　재직자만 집계</p><div class=grid>${['관리 대상',...states.slice(1,4)].map((x,i)=>`<button class=card style="--c:${colors[i]}" onclick="choose(${i})"><div class=row>${x}<svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linejoin=round stroke-linecap=round><path d="${paths[i]}"/></svg></div><strong>${i?num(all,i):all.length}</strong> 명</button>`).join('')}</div>
  <article><section><h2>업체별 검진 현황</h2><i></i><small>업체를 선택하면 아래 명단에 표시됩니다</small></section>${table('업체명|구분|재직자|일정 여유|30일 이내|기한 경과|확인 필요|검진일 등록률',db.firms.map((x,i)=>{const a=all.filter(p=>p.firm===x),rate=Math.round(a.filter(p=>last(p).when).length*100/a.length);return !a.length?'':`<tr onclick="choose(0,${i})"><td>${button(esc(x),'')}</td><td>${[...new Set(a.map(p=>tabs[p.group]))].join(' · ')}</td><td>${a.length}명</td>${[4,2,1,3].map(n=>`<td style="color:${colors[n]}">${num(a,n)||'–'}</td>`).join('')}<td><div class=row><div class=meter><b style="width:${rate}%"></b></div>${rate}%</div></td></tr>`}).join(''))}</article>`
- main.innerHTML+=`<article id=list><section><h2>근로자 명단 <small id=count></small></h2><i></i>${button('명단 인쇄','print()')}</section><section class=filters style="padding-top:0"><input id=q placeholder="성명 · 직종 · 전화번호 검색" value="${esc(query)}" oninput="query=this.value;rows()"><select aria-label="업체" onchange="firm=this.selectedIndex?this.value:'';rows()">${opt(['전체 업체',...db.firms],firm)}</select><select aria-label="상태" onchange="filter=this.selectedIndex;rows()">${opt(['재직자 전체',...states.slice(1)],filter?states[filter]:'')}</select>${button('필터 초기화','go(tab)')}</section><div id=rows></div></article><footer>가상 자료로만 테스트하세요. 차기일과 상태는 입력한 일정 기준이며 법정 기한 판정용이 아닙니다.</footer>`
+ main.innerHTML+=`<article id=list><section><h2>근로자 명단 <small id=count></small></h2><i></i>${button('명단 인쇄','print()')}</section><section class=filters style="padding-top:0"><input id=q placeholder="성명 · 직종 · 전화번호 검색" value="${esc(query)}" oninput="query=this.value;rows()"><select aria-label="업체" onchange="firm=this.selectedIndex?this.value:'';rows()">${opt(['전체 업체',...db.firms.filter(x=>!tab||groupFor(x)===tab)],firm)}</select><select aria-label="상태" onchange="filter=this.selectedIndex;rows()">${opt(['재직자 전체',...states.slice(1)],filter?states[filter]:'')}</select>${button('필터 초기화','go(tab)')}</section><div id=rows></div></article><footer>가상 자료로만 테스트하세요. 차기일과 상태는 입력한 일정 기준이며 법정 기한 판정용이 아닙니다.</footer>`
  rows()
 }
 function choose(n,i){go(0,n,db.firms[i]);$('#list').scrollIntoView({behavior:'smooth'})}
@@ -53,19 +65,20 @@ function detail(id){
  const p=get(id)
  form(p.name,`<p>${esc([tabs[p.group],p.firm,p.job].join(' · '))}</p><div class=history>${esc(p.risks.join(', ')||'유해인자 미등록')}<p>본인 전화번호 ${esc(p.phone||"–")}　명단일 ${esc(p.listed||"–")}</p><p>입사 ${p.hire||'–'}　배치 ${p.start||'–'}　퇴사 ${p.end||'–'}</p></div><div class=row>${button('기본정보 수정',`edit(${id})`)}${button('명단에서 제외',`archivePerson(${id})`,'danger')}<i></i>${button('＋ 검진 추가',`exam(${id})`,'primary')}</div><hr><b>검진 이력 · ${p.history.length}회</b>${p.history.map((e,i)=>`<div class=history><div class=row><b>${e.when}　${e.type}</b><i></i>${button('수정',`exam(${id},${i})`)}</div><p>${esc([e.clinic,e.risks.join(', '),e.grade,e.note].filter(Boolean).join(' · '))}</p>차기 예정일　${e.next||'미지정'}</div>`).reverse().join('')||'<p>등록된 검진이 없습니다.</p>'}`)
 }
-function common(p){
- return select('firm','소속 업체',db.firms,p.firm)+select('job','직종',db.jobs,p.job,`onchange="setRisks(this.selectedIndex)"`)+checks(p.risks)
+function common(p,bulkOnly=false){
+ return select('firm','소속 업체',bulkOnly?db.firms.filter(x=>groupFor(x)===2):db.firms,p.firm,"onchange=\"if(this.form.elements.group)this.form.elements.group.value=tabs[groupFor(this.value)]\"")+select('job','직종',db.jobs,p.job,`onchange="setRisks(this.selectedIndex)"`)+checks(p.risks)
 }
 function setRisks(j){dlg.querySelectorAll('[name=risk]').forEach(x=>x.checked=db.defaults[j].includes(x.value))}
-function fresh(){return {group:tab||1,firm:firm||db.firms[tab===2?1:0],job:db.jobs[0],risks:db.defaults[0],history:[]}}
+function fresh(){return {group:tab||1,firm:firm||db.firms.find(x=>groupFor(x)===(tab===2?2:1)),job:db.jobs[0],risks:db.defaults[0],history:[]}}
 function edit(id){
+ if(id==null&&tab===2&&!db.firms.some(x=>groupFor(x)===2))return alert('기초정보 설정에서 협력사를 추가하세요.')
  const p=get(id)||fresh()
- form(id==null?'근로자 등록':'근로자 정보 수정',`<div class=fields>${field('name','성명',p.name,'text','required maxlength=40')}${select('group','관리 구분',tabs.slice(1,3),tabs[p.group])}${field('phone','본인 전화번호',p.phone,'tel','maxlength=20')}${field('listed','명단일',p.listed,'date')}${common(p)}${field('hire','입사일',p.hire,'date')}${field('start','배치일',p.start,'date')}${field('end','퇴사일',p.end,'date')}</div><p>명단에 없는 업체와 직종은 기초정보 설정에서 추가하세요. 가명으로 등록하세요. 직종을 바꾸면 기본 유해인자가 선택됩니다.</p>`,(v,risks)=>{
+ form(id==null?'근로자 등록':'근로자 정보 수정',`<div class=fields>${field('name','성명',p.name,'text','required maxlength=40')}${select('group','관리 구분',tabs.slice(1,3),tabs[groupFor(p.firm)],'disabled')}${field('phone','본인 전화번호',p.phone,'tel','maxlength=20')}${field('listed','명단일',p.listed,'date')}${common(p)}${field('hire','입사일',p.hire,'date')}${field('start','배치일',p.start,'date')}${field('end','퇴사일',p.end,'date')}</div><p>명단에 없는 업체와 직종은 기초정보 설정에서 추가하세요. 가명으로 등록하세요. 직종을 바꾸면 기본 유해인자가 선택됩니다.</p>`,(v,risks)=>{
   if(!v.name.trim()||v.end&&v.hire>v.end)return alert('성명과 입퇴사일을 확인하세요.')
   if(id==null && db.excluded.some(x=>matches(x,v)))return alert('제외 명단에서 먼저 해제하거나 복원하세요.')
   if(id==null && db.people.some(x=>matches(x,v)))return alert('성명과 전화번호가 같은 근로자가 이미 등록되어 있습니다.')
   if(id==null){p.id=Date.now();db.people.push(p)}
-  Object.assign(p,v,{group:tabs.indexOf(v.group),risks,name:v.name.trim()});save();detail(p.id)
+  Object.assign(p,v,{group:groupFor(v.firm),risks,name:v.name.trim()});save();detail(p.id)
  })
 }
 function suggest(){
@@ -86,7 +99,8 @@ function exam(id,index){
  })
 }
 function bulk(){
- form('협력사 일괄 등록',`<div class=fields>${common({...fresh(),firm:firm||db.firms[1]})}${dates({type:types[3]},'')}<label class=wide>엑셀에서 성명 한 열 또는 성명 · 직종 두 열 복사<textarea name=names required rows=5 placeholder="가상 A&#10;가상 B"></textarea></label></div><p>같은 업체의 신규 근로자만 등록합니다. 직종을 생략하면 위의 공통 설정을 사용합니다. 다른 직종은 해당 직종의 기본 유해인자가 적용됩니다.</p>`,(v,risks)=>{
+ if(!db.firms.some(x=>groupFor(x)===2))return alert('기초정보 설정에서 협력사를 추가하세요.')
+ form('협력사 일괄 등록',`<div class=fields>${common({...fresh(),firm:firm&&groupFor(firm)===2?firm:db.firms.find(x=>groupFor(x)===2)},true)}${dates({type:types[3]},'')}<label class=wide>엑셀에서 성명 한 열 또는 성명 · 직종 두 열 복사<textarea name=names required rows=5 placeholder="가상 A&#10;가상 B"></textarea></label></div><p>같은 업체의 신규 근로자만 등록합니다. 직종을 생략하면 위의 공통 설정을 사용합니다. 다른 직종은 해당 직종의 기본 유해인자가 적용됩니다.</p>`,(v,risks)=>{
  let seen=new Set(),add=[]
  for(const line of v.names.split(/\r?\n/)){
  if(!line.trim())continue
@@ -118,6 +132,7 @@ function defaultsFor(j){form(db.jobs[j],checks(db.defaults[j]),(_,r)=>{db.defaul
 function addItem(k,title){form(title+' 추가',field('x',title+'명','','text','required maxlength=40'),v=>{let x=v.x.trim();if(!x||db[k].includes(x))return alert('이름을 확인하세요.');db[k].push(x);if(k==='jobs')db.defaults.push([]);save()})}
 function removeItem(k,j){
  const x=db[k][j]
+ if(k==='firms'&&x==='우미건설')return alert('우미건설은 고정 원청사입니다.')
  if(db[k].length===1||[...db.people,...db.excluded.filter(x=>x.archived)].some(p=>[p.firm,p.job,...p.risks,...p.history.flatMap(e=>[e.clinic,...e.risks])].includes(x))||db.defaults.flat().includes(x))return alert('사용 중이거나 마지막 항목은 유지됩니다.')
  if(confirm(x+' 삭제할까요?')){db[k].splice(j,1);if(k==='jobs')db.defaults.splice(j,1);save()}
 }
@@ -263,15 +278,12 @@ function showRoster(data,area){
  const firms=[...new Set(items.flatMap(x=>[...x.choices.keys()]))]
  const conflicts=items.filter(x=>x.conflict).length
  area.innerHTML=`<div class=row><b>신규 ${items.filter(x=>!x.existing).length}명 · 소속 확인 ${conflicts}명</b><small>전체 ${data.length}행 · 기등록 및 중복 ${data.length-skipped-items.length}행 · 자동 제외 ${skipped}행</small></div>
- <details><summary>업체별 원청사 · 협력사 설정 (${firms.length})</summary><div class=fields>${firms.map((x,i)=>{
- const known=[...new Set(db.people.filter(p=>p.firm===x).map(p=>p.group))]
- return select('firm'+i,x,tabs.slice(1,3),tabs[known.length===1?known[0]:tab===1?1:2])
- }).join('')}</div></details>
+ <p>우미건설은 원청사로, 그 외 업체는 협력사로 자동 분류됩니다.</p>
  <p>같은 사람의 소속이 다르면 목록 위에 표시합니다. 신규는 업체를 선택하고, 기존은 소속을 바꿀 때만 선택하세요.</p><p>신규 등록 체크 해제는 이번만 건너뜁니다. ‘계속 제외’는 아래 적용 버튼을 눌러야 저장됩니다.</p>
  <div class="row filters"><input id=searchPeople placeholder="성명 · 업체 · 전화번호 검색"><select id=byFirm>${opt(['전체 업체',...firms])}</select>${button('검색 결과 선택','')}${button('검색 결과 해제','')}</div>
- <div id=review></div><p>직종과 배치일은 등록 후 기본정보에서 입력하세요. 신규 업체는 기본 협력사로 분류됩니다(원청사 탭에서 열면 원청사).</p>
+ <div id=review></div><p>직종과 배치일은 등록 후 기본정보에서 입력하세요.</p>
  <div class=actions><b id=totals></b><button type=button class=primary>선택 내용 적용</button></div>`
- const groupUI=area.querySelectorAll('details select'),search=area.querySelector('#searchPeople'),by=area.querySelector('#byFirm'),grid=area.querySelector('#review'),commit=area.querySelector('.primary')
+ const search=area.querySelector('#searchPeople'),by=area.querySelector('#byFirm'),grid=area.querySelector('#review'),commit=area.querySelector('.primary')
  function visible(x){
   const names=[x.p.firm,...x.choices.keys()]
   return (!by.selectedIndex||names.includes(by.value))&&[x.p.name,x.p.phone,...names].join(' ').includes(search.value.trim())
@@ -321,7 +333,7 @@ function showRoster(data,area){
  if(picked.length&&!db.jobs.includes('미지정')){
  db.jobs.push('미지정');db.defaults.push(['소음','진동','자외선','기타광물성분진'].filter(x=>db.risks.includes(x)))
  }
- const groupFor=f=>groupUI[firms.indexOf(f)].selectedIndex+1
+
  changes.forEach(({p,choice})=>{
   if(!db.firms.includes(choice))db.firms.push(choice)
   p.firm=choice
