@@ -22,7 +22,7 @@
  document.head.append(style)
  box.innerHTML=`<div class="diskrow"><strong>폴더 저장</strong><output role="status">확인 중…</output><button id="diskAuth" hidden>다시 연결</button><button id="diskCopy" hidden>지금 저장</button><button id="diskPick">폴더 선택</button><button id="diskOff" hidden>연결 해제</button></div>
  <details><summary>처음 설정하거나 자료를 복구할 때</summary>
- <p>업무 담당자만 읽고 쓸 수 있는 폴더를 선택하세요. 선택한 위치의 ‘안전보건관리업무_자료’에 일지, 장부, 업체별 사진대지가 암호화되지 않은 JSON으로 저장됩니다. 기존 브라우저 저장도 유지됩니다.</p>
+ <p>업무 담당자만 읽고 쓸 수 있는 폴더를 선택하세요. 선택한 위치의 ‘안전보건관리업무_자료’에 일지, 장부, 업체별 사진대지, MSDS 경고표지 보관함이 암호화되지 않은 JSON으로 저장됩니다. 기존 브라우저 저장도 유지됩니다. MSDS 작성 중인 칸은 브라우저에만 저장되므로 폴더에 보관할 표지는 ‘현재 표지 저장’을 눌러 주세요.</p>
  <p>사이트 데이터가 지워졌다면 새 내용을 작성하기 전에 같은 폴더를 선택하세요. 브라우저에 자료가 없으면 복구할 수 있습니다. 이미 자료가 있으면 홈 화면의 백업 일괄 불러오기를 이용하세요. 한 번에 한 탭에서 작업하고, 폴더 저장 완료를 확인한 후 종료하세요.</p></details>`
  const el=id=>box.querySelector('#disk'+id),out=box.querySelector('output')
  const display=(msg,error=false)=>{out.textContent=msg;out.style.color=error?'#ae351b':'#276456'}
