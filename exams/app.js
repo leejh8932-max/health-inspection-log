@@ -78,6 +78,7 @@ function edit(id){
   if(id==null && db.excluded.some(x=>matches(x,v)))return alert('제외 명단에서 먼저 해제하거나 복원하세요.')
   if(id==null && db.people.some(x=>matches(x,v)))return alert('성명과 전화번호가 같은 근로자가 이미 등록되어 있습니다.')
   if(id==null){p.id=Date.now();db.people.push(p)}
+  if(id!=null&&p.firm!==v.firm)p.manualFirm=true
   Object.assign(p,v,{group:groupFor(v.firm),risks,name:v.name.trim()});save();detail(p.id)
  })
 }
@@ -266,12 +267,15 @@ function showRoster(data,area){
  }
  const items=[]
  for(const x of groups){
+  const mixed=[...x.choices.keys()].some(f=>groupFor(f)===1)
   if(x.existing)x.choices.delete(x.p.firm)
   if(x.choices.size>1)x.choices.delete('소속 미확인')
   if(x.existing&&x.p.firm!=='소속 미확인')x.choices.delete('소속 미확인')
   if(!x.choices.size)continue
   x.conflict=x.existing||x.choices.size>1
   if(!x.conflict)x.choice=x.choices.keys().next().value
+  const partners=[...x.choices.keys()].filter(f=>groupFor(f)===2&&f!=='소속 미확인')
+  if(mixed&&partners.length===1&&(!x.existing||groupFor(x.p.firm)===1&&!x.p.manualFirm))x.choice=partners[0]
   items.push(x)
  }
  items.sort((a,b)=>Number(b.conflict)-Number(a.conflict))
@@ -279,7 +283,7 @@ function showRoster(data,area){
  const conflicts=items.filter(x=>x.conflict).length
  area.innerHTML=`<div class=row><b>신규 ${items.filter(x=>!x.existing).length}명 · 소속 확인 ${conflicts}명</b><small>전체 ${data.length}행 · 기등록 및 중복 ${data.length-skipped-items.length}행 · 자동 제외 ${skipped}행</small></div>
  <p>우미건설은 원청사로, 그 외 업체는 협력사로 자동 분류됩니다.</p>
- <p>같은 사람의 소속이 다르면 목록 위에 표시합니다. 신규는 업체를 선택하고, 기존은 소속을 바꿀 때만 선택하세요.</p><p>신규 등록 체크 해제는 이번만 건너뜁니다. ‘계속 제외’는 아래 적용 버튼을 눌러야 저장됩니다.</p>
+ <p>같은 사람의 소속이 다르면 목록 위에 표시합니다. 우미건설과 협력사 한 곳이 함께 나오면 협력사를 먼저 선택합니다. 직접 지정한 소속은 유지됩니다. 적용 전 목록에서 변경할 수 있습니다.</p><p>신규 등록 체크 해제는 이번만 건너뜁니다. ‘계속 제외’는 아래 적용 버튼을 눌러야 저장됩니다.</p>
  <div class="row filters"><input id=searchPeople placeholder="성명 · 업체 · 전화번호 검색"><select id=byFirm>${opt(['전체 업체',...firms])}</select>${button('검색 결과 선택','')}${button('검색 결과 해제','')}</div>
  <div id=review></div><p>직종과 배치일은 등록 후 기본정보에서 입력하세요.</p>
  <div class=actions><b id=totals></b><button type=button class=primary>선택 내용 적용</button></div>`
@@ -289,11 +293,12 @@ function showRoster(data,area){
   return (!by.selectedIndex||names.includes(by.value))&&[x.p.name,x.p.phone,...names].join(' ').includes(search.value.trim())
  }
  const pending=x=>x.selected&&!x.choice
+ const keeps=()=>items.filter(x=>x.existing&&x.manual&&!x.choice)
  function counts(){
   const n=items.filter(x=>x.selected).length,b=items.filter(x=>x.block).length
   const changes=items.filter(x=>x.existing&&x.choice).length,missing=items.filter(pending).length
-  area.querySelector('#totals').textContent=`신규 ${n}명 · 소속 변경 ${changes}명 · 계속 제외 ${b}명${missing?' · 업체 선택 필요 '+missing+'명':''}`
-  commit.disabled=(!n&&!b&&!changes)||!!missing
+  area.querySelector('#totals').textContent=`신규 ${n}명 · 소속 변경 ${changes}명 · 유지 확인 ${keeps().length}명 · 계속 제외 ${b}명${missing?' · 업체 선택 필요 '+missing+'명':''}`
+  commit.disabled=(!n&&!b&&!changes&&!keeps().length)||!!missing
  }
  function draw(){
   const top=grid.scrollTop
@@ -310,7 +315,7 @@ function showRoster(data,area){
  }
  grid.onchange=e=>{
   const x=items[e.target.dataset.i]
-  if(e.target.tagName==='SELECT')x.choice=e.target.value
+  if(e.target.tagName==='SELECT'){x.choice=e.target.value;x.manual=true}
   else x.selected=e.target.checked
   draw()
  }
@@ -325,16 +330,18 @@ function showRoster(data,area){
  area.closest('form').onsubmit=e=>e.preventDefault()
  commit.onclick=()=>{
  if(items.some(pending))return
- const picked=items.filter(x=>x.selected).map(x=>x.choices.get(x.choice)),blocked=items.filter(x=>x.block)
+ const picked=items.filter(x=>x.selected).map(x=>({...x.choices.get(x.choice),manualFirm:!!x.manual})),blocked=items.filter(x=>x.block)
  const changes=items.filter(x=>x.existing&&x.choice)
- if(!confirm(`검색으로 숨겨진 행을 포함해 ${picked.length}명을 등록하고 ${changes.length}명의 소속을 변경하며 ${blocked.length}명을 계속 제외할까요?`))return
+ if(!confirm(`검색으로 숨겨진 행을 포함해 ${picked.length}명을 등록하고 ${changes.length}명의 소속을 변경하고 ${keeps().length}명의 기존 소속을 유지하며 ${blocked.length}명을 계속 제외할까요?`))return
  const start=Date.now()
  blocked.forEach(({p})=>db.excluded.push({...p,removed:today,reason:''}))
  if(picked.length&&!db.jobs.includes('미지정')){
  db.jobs.push('미지정');db.defaults.push(['소음','진동','자외선','기타광물성분진'].filter(x=>db.risks.includes(x)))
  }
 
- changes.forEach(({p,choice})=>{
+ keeps().forEach(x=>x.p.manualFirm=true)
+ changes.forEach(({p,choice,manual})=>{
+  p.manualFirm=!!manual
   if(!db.firms.includes(choice))db.firms.push(choice)
   p.firm=choice
   p.group=groupFor(choice)
@@ -343,7 +350,7 @@ function showRoster(data,area){
  if(!db.firms.includes(p.firm))db.firms.push(p.firm)
  db.people.push({...p,id:start+i,group:groupFor(p.firm),job:'미지정',risks:[...db.defaults[db.jobs.indexOf('미지정')]],history:[]})
  })
- tab=picked.length||changes.length?0:4;filter=picked.length?3:0;firm=query='';save()
+ tab=picked.length||changes.length||keeps().length?0:4;filter=picked.length?3:0;firm=query='';save()
  if(changes.length)main.insertAdjacentHTML('afterbegin',`<p class=history>기존 근로자 ${changes.length}명의 소속을 변경했습니다.</p>`)
  if(picked.length)$('#list').scrollIntoView()
  }
