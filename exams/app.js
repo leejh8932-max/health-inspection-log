@@ -69,7 +69,7 @@ const checks=a=>`<div class=wide><label>유해인자 · 복수 선택</label><di
 const get=id=>db.people.find(p=>p.id===id)
 function detail(id){
  const p=get(id)
- form(p.name,`<p>${esc([tabs[p.group],p.firm,p.job].join(' · '))}</p><div class=history>${esc(p.risks.join(', ')||'유해인자 미등록')}<p>본인 전화번호 ${esc(p.phone||"–")}　명단일 ${esc(p.listed||"–")}</p><p>입사 ${p.hire||'–'}　배치 ${p.start||'–'}　퇴사 ${p.end||'–'}</p></div><div class=row>${button('기본정보 수정',`edit(${id})`)}${button('명단에서 제외',`archivePerson(${id})`,'danger')}<i></i>${button('＋ 검진 추가',`exam(${id})`,'primary')}</div><hr><b>검진 이력 · ${p.history.length}회</b>${p.history.map((e,i)=>`<div class=history><div class=row><b>${e.when}　${e.type}</b><i></i>${button('수정',`exam(${id},${i})`)}</div><p>${esc([e.clinic,e.risks.join(', '),e.grade,e.note].filter(Boolean).join(' · '))}</p>차기 예정일　${e.next||'미지정'}</div>`).reverse().join('')||'<p>등록된 검진이 없습니다.</p>'}`)
+ form(p.name,`<p>${esc([tabs[p.group],p.firm,p.job].join(' · '))}</p><div class=history>${esc(p.risks.join(', ')||'유해인자 미등록')}<p>본인 전화번호 ${esc(p.phone||"–")}　명단일 ${esc(p.listed||"–")}</p><p>입사 ${p.hire||'–'}　배치 ${p.start||'–'}　퇴사 ${p.end||'–'}</p></div><div class=row>${button('기본정보 수정',`edit(${id})`)}${button('명단에서 제외',`archivePerson(${id})`,'danger')}<i></i>${button('＋ 검진 추가',`exam(${id})`,'primary')}</div><hr><b>검진 이력 · ${p.history.length}회</b>${p.history.map((e,i)=>`<div class=history><div class=row><b>${e.when}　${e.type}</b><i></i>${button('수정',`exam(${id},${i})`)}${button('삭제',`deleteExam(${id},${i})`,'danger')}</div><p>${esc([e.clinic,e.risks.join(', '),e.grade,e.note].filter(Boolean).join(' · '))}</p>차기 예정일　${e.next||'미지정'}</div>`).reverse().join('')||'<p>등록된 검진이 없습니다.</p>'}`)
 }
 function common(p,bulkOnly=false){
  return select('firm','소속 업체',bulkOnly?db.firms.filter(x=>groupFor(x)===2):db.firms,p.firm,"onchange=\"if(this.form.elements.group)this.form.elements.group.value=tabs[groupFor(this.value)]\"")+select('job','직종',db.jobs,p.job,`onchange="setRisks(this.selectedIndex,this.form)"`)+checks(p.risks)
@@ -175,6 +175,22 @@ function suggest(){
 }
 function dates(e,required='required'){
  return select('type','검진 구분',types,e.type)+field('when','검진일',e.when,'date',required+' max='+today)+field('next','차기 검진 예정일',e.next,'date')+`<div style="align-self:end">${button('예시 주기로 계산','suggest()')}</div><p class=wide>시험용 주기 · 배치전 검진일에서 ${db.months[0]}개월, 특수 검진일에서 ${db.months[1]}개월을 더합니다. 실제 적용 기준을 확인하고 직접 수정하세요.</p>`
+}
+function deleteExam(id,index){
+ const person=get(id),record=person?.history[index]
+ if(!record)return
+ const label=[record.when,record.type,record.clinic].filter(Boolean).join(' · ')
+ if(!confirm(`${person.name} 님의 검진 기록 한 건을 삭제할까요?\n${label}\n\n삭제하면 되돌릴 수 없습니다.`))return
+ person.history.splice(index,1)
+ try{localStorage.setItem(key,JSON.stringify(db))}
+ catch{
+  person.history.splice(index,0,record)
+  alert('저장에 실패해 검진 기록을 삭제하지 않았습니다.')
+  return
+ }
+ dlg.close()
+ render()
+ detail(id)
 }
 function exam(id,index){
  const p=get(id),e=p.history[index]||{type:types[Math.min(p.history.length,2)],when:today,risks:p.risks}
