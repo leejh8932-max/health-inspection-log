@@ -82,7 +82,8 @@ function plan(p){
  const {rows,manual,next}=schedule(p)
  const evidence=p.history.filter(e=>e.type===proof)
  return `<div class="history plan"><b>특수검진 일정 · ${next||'확인 필요'}</b>
- <p>실제 작업 배치일 ${p.start||'미입력'} · 최근 현장 기록의 입력 예정일 ${manual||'없음'}</p>
+ <p>입사일 ${p.hire||'미입력'} · 실제 작업 배치일 ${p.start||'미입력'} · 최근 현장 기록의 입력 예정일 ${manual||'없음'}</p>
+ ${(p.autoStart&&p.autoStart===p.start)||(p.autoHire&&p.autoHire===p.hire)?`<p style="color:#995407">${[p.autoHire&&p.autoHire===p.hire?'입사일':'',p.autoStart&&p.autoStart===p.start?'배치일':''].filter(Boolean).join(' · ')}은 배치전 검진일로 자동 입력됩니다. 실제 날짜와 다르면 기본정보에서 수정하세요.</p>`:''}
  ${rows.map(({r,label,due})=>`<div class=row><b>${esc(r)}</b><small>${label}</small><i></i><b>${due||'–'}</b></div>`).join('')||'현재 작업 유해인자를 선택하세요.'}
  <p>대장에는 입력일과 계산일 중 빠른 날짜가 표시됩니다. 달력상 개월을 더한 참고일로, 해당 일자가 없으면 말일로 표시합니다. 현재 작업 인자별 배치일이 다르거나 주기 단축 대상이면 별도 확인하세요.</p>
  ${evidence.map(e=>`<hr><b>배치전 면제 검토 · ${e.when}</b><p>${esc(e.source)} · ${esc(e.kind)} · 접수 ${e.received||'–'} · 개인표 ${esc(e.paper)} · 본인 및 검사항목 ${esc(e.verified)}</p>${rows.map(({r})=>`<div class=row>${esc(r)}<i></i>${review(e,r,p.start)}</div>`).join('')}`).join('')}
@@ -202,7 +203,7 @@ function workerEditor(id,title,html,submit){
  const cancel=()=>{row.remove();anchor.querySelector('.workerName').focus({preventScroll:true})}
  function preview(){
   const data=new FormData(f)
-  $('#editPlan').innerHTML=plan({...get(id),start:data.get('start'),risks:data.getAll('risk')})
+  $('#editPlan').innerHTML=plan({...get(id),hire:data.get('hire'),start:data.get('start'),risks:data.getAll('risk')})
  }
  f.oninput=()=>{row.dataset.dirty='1';preview()}
  f.onchange=preview
@@ -237,12 +238,14 @@ function edit(id){
   if(id==null && db.people.some(x=>matches(x,v)))return alert('성명과 전화번호가 같은 근로자가 이미 등록되어 있습니다.')
   if(id==null){p.id=Date.now();db.people.push(p)}
   if(id!=null&&p.firm!==v.firm)p.manualFirm=true
+  if(v.start!==p.start)delete p.autoStart
+  if(v.hire!==p.hire)delete p.autoHire
   Object.assign(p,v,{group:groupFor(v.firm),risks,name:v.name.trim()});save();if(id==null)detail(p.id)
  })
 }
 function dates(e,required='required'){
  const opts=required?[...types,proof]:types
- return select('type','검진 구분',opts,e.type)+field('when','검진 실시일',e.when,'date',required+' max='+today)+field('next','직접 지정 예정일 (선택)',e.next,'date')+`<small>유해인자별 자동 산정 · 배치일은 근로자 기본정보에서 입력하세요. 타 사업장 서류는 ‘이전 검진 · 면제 검토’로 별도 등록하세요.</small>`
+ return select('type','검진 구분',opts,e.type)+field('when','검진 실시일',e.when,'date',required+' max='+today)+field('next','직접 지정 예정일 (선택)',e.next,'date')+`<small>유해인자별 자동 산정 · 첫 배치전 검진을 저장하면 비어 있는 입사일과 배치일에 검진일이 입력됩니다. 타 사업장 서류는 ‘이전 검진 · 면제 검토’로 별도 등록하세요.</small>`
 }
 function evidenceFields(e){
  return `<div id=evidence class=wide hidden><b>배치전건강진단 면제 검토</b><p>위 실시일에는 이전 검진일을 입력하고 아래에는 결과표에서 확인한 인자만 체크하세요. 인자마다 검사항목 충족 여부가 다르면 별도 기록으로 등록하세요.</p><div class=fields>
@@ -252,6 +255,13 @@ function evidenceFields(e){
  ${select('paper','건강진단개인표 원본 또는 사본',['미확인','확보'],e.paper)}
  ${select('verified','본인 · 동일 인자 · 필수 항목',['미확인','확인 완료'],e.verified)}
  </div><small>특수·수시·임시는 배치전 1차 항목, 기타 건강진단은 1·2차 항목을 확인하세요. 해당 사업장은 개인표 제출 확인을 생략합니다.</small></div>`
+}
+function initialDates(p,v){
+ if(v.type!==types[0]||!v.when||p.preDatesSet||p.history.some(e=>e.type===types[0]))return {}
+ const dates={preDatesSet:true}
+ if(!p.hire)dates.hire=dates.autoHire=v.when
+ if(!p.start)dates.start=dates.autoStart=v.when
+ return dates
 }
 function setupPlan(p,index){
  const f=dlg.querySelector('form'),c=f.elements,section=$('#evidence')
@@ -265,7 +275,7 @@ function setupPlan(p,index){
   const history=p.history.filter((_,i)=>i!==index)
   if(v.when)history.push(v)
   history.sort((a,b)=>a.when.localeCompare(b.when))
-  $('#previewPlan').innerHTML=plan({...p,history})
+  $('#previewPlan').innerHTML=plan({...p,...initialDates(p,v),history})
  }
  c.type.onchange=()=>{
   if(c.type.value===proof){
@@ -299,6 +309,9 @@ function exam(id,index){
  if(v.type===proof&&!risks.length)return alert('결과표의 유해인자를 선택하세요.')
  if(v.received&&v.received<v.when)return alert('접수일은 검진 실시일보다 빠를 수 없습니다.')
  if(v.next&&v.next<=v.when)return alert('차기일은 검진일 이후로 설정하세요.')
+ const dates=initialDates(p,v)
+ if(p.end&&v.when>p.end&&(dates.hire||dates.start))return alert('검진일이 퇴사일보다 늦습니다. 날짜를 확인하세요.')
+ Object.assign(p,dates)
  p.history[index??p.history.length]={...v,risks};p.history.sort((a,b)=>a.when.localeCompare(b.when));save();detail(id)
  })
  setupPlan(p,index)
@@ -317,7 +330,7 @@ function bulk(){
  if(seen.has(name)||db.people.some(p=>p.firm===v.firm&&p.name===name))return alert(name+' · 같은 업체에 중복된 이름이 있습니다. 동명이인은 개별 등록하세요.')
  seen.add(name)
  const r=job===v.job?risks:db.defaults[db.jobs.indexOf(job)]
- add.push({name,firm:v.firm,group:2,job,risks:r,history:v.when?[{when:v.when,type:v.type,next:v.next,risks:r}]:[]})
+ add.push({...initialDates({history:[]},v),name,firm:v.firm,group:2,job,risks:r,history:v.when?[{when:v.when,type:v.type,next:v.next,risks:r}]:[]})
  }
  if(!add.length||v.next&&(!v.when||v.next<=v.when))return alert('명단과 검진 날짜를 확인하세요.')
  if(confirm(v.firm+' · '+add.length+'명 등록할까요?\\n'.replace('\\n','\n')+add.map(p=>p.name+' / '+p.job).join('\n'))){
