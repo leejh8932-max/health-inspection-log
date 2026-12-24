@@ -31,29 +31,98 @@ function syncGroups(){
 }
 syncGroups()
 function save(){syncGroups();try{localStorage.setItem(key,JSON.stringify(db))}catch{$('#storage').textContent='저장 실패 · 현재 화면에서만 유지됩니다'}dlg.close();render()}
-const last=p=>p.history.at(-1)||{},active=p=>!p.end||p.end>today
-function examStatus(p){let e=last(p);return !active(p)?5:!e.next||e.type===types[3]?3:e.next<today?1:e.next<=day(30)?2:4}
+const last=p=>p.history.filter(e=>e.type!==proof).at(-1)||{},active=p=>!p.end||p.end>today
+const proof='이전 검진 · 면제 검토'
+const rules=[
+ ['N,N-디메틸아세트아미드|디메틸아세트아미드|디메틸포름아미드|N,N-디메틸포름아미드',1,6,6],
+ ['벤젠',2,6,6],
+ ['1,1,2,2-테트라클로로에탄|사염화탄소|아크릴로니트릴|염화비닐',3,6,6],
+ ['석면|면 분진',12,12,12],
+ ['광물성 분진|기타광물성분진|목재 분진|목분진|나무분진|소음|충격소음|소음 및 충격소음',12,24,12],
+ ['진동|자외선|적외선|용접흄|망간과그화합물|망간 및 그 무기화합물|산화철|산화철 분진과 흄|야간작업|톨루엔|크실렌',6,12,12]
+]
+const normRisk=r=>r.normalize('NFKC').replace(/\s/g,'').toLowerCase()
+const riskMap=new Map(rules.flatMap(row=>row[0].split('|').map(r=>[normRisk(r),row])))
+function shiftMonths(d,m){
+ const x=new Date(d),n=x.getUTCDate()
+ x.setUTCDate(1);x.setUTCMonth(x.getUTCMonth()+m)
+ x.setUTCDate(Math.min(n,new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate()))
+ return date(x)
+}
+function hasRisk(e,r){return e.risks.some(x=>normRisk(x)===normRisk(r))}
+function review(e,r,start){
+ if(!hasRisk(e,r))return '인자 누락'
+ const rule=riskMap.get(normRisk(r))
+ if(!rule||!e.when)return '직접 확인'
+ const limit=shiftMonths(e.when,rule[3])
+ let status=!start?'배치일 필요':e.when>start?'배치 후 검진':start>=limit?'기간 경과':e.when===start?'당일 순서 확인':
+ e.source==='다른 사업장'&&(!e.received||e.received>start||e.paper!=='확보')?'개인표 확인':
+ e.source==='다른 사업장'&&e.received===start?'당일 제출 순서 확인':
+ !e.kind||e.kind==='미확인'||e.verified!=='확인 완료'?'항목 확인 필요':'면제 검토 가능'
+ return status+' · '+limit+' 전까지'
+}
+let schedules=new WeakMap()
+function schedule(p){
+ if(schedules.has(p))return schedules.get(p)
+ const rows=p.risks.map(r=>{
+  const rule=riskMap.get(normRisk(r))
+  const exam=p.history.filter(e=>[types[1],types[2]].includes(e.type)&&e.when&&e.when>=p.start&&hasRisk(e,r)).at(-1)
+  const base=exam?.when||p.start
+  const months=rule?.[exam?2:1]
+  const due=p.start&&months?shiftMonths(base,months):''
+  return {r,due,label:!months?'주기 확인':!p.start?'배치일 필요':(exam?'정기':'최초')+' · '+base+' + '+months+'개월'}
+ })
+ const manual=last(p).next
+ const next=[manual,...rows.map(x=>x.due)].filter(Boolean).sort()[0]
+ const result={rows,next,manual}
+ schedules.set(p,result)
+ return result
+}
+function plan(p){
+ const {rows,manual,next}=schedule(p)
+ const evidence=p.history.filter(e=>e.type===proof)
+ return `<div class="history plan"><b>특수검진 일정 · ${next||'확인 필요'}</b>
+ <p>실제 작업 배치일 ${p.start||'미입력'} · 최근 현장 기록의 입력 예정일 ${manual||'없음'}</p>
+ ${rows.map(({r,label,due})=>`<div class=row><b>${esc(r)}</b><small>${label}</small><i></i><b>${due||'–'}</b></div>`).join('')||'현재 작업 유해인자를 선택하세요.'}
+ <p>대장에는 입력일과 계산일 중 빠른 날짜가 표시됩니다. 달력상 개월을 더한 참고일로, 해당 일자가 없으면 말일로 표시합니다. 현재 작업 인자별 배치일이 다르거나 주기 단축 대상이면 별도 확인하세요.</p>
+ ${evidence.map(e=>`<hr><b>배치전 면제 검토 · ${e.when}</b><p>${esc(e.source)} · ${esc(e.kind)} · 접수 ${e.received||'–'} · 개인표 ${esc(e.paper)} · 본인 및 검사항목 ${esc(e.verified)}</p>${rows.map(({r})=>`<div class=row>${esc(r)}<i></i>${review(e,r,p.start)}</div>`).join('')}`).join('')}
+ <small>면제 확정이나 법정 기한 판정용이 아닙니다. 업무 적합성과 사후관리 소견을 확인하세요.</small></div>`
+}
+function examStatus(p){
+ if(!active(p))return 5
+ const {next,rows}=schedule(p)
+ if(next&&next<today)return 1
+ if(next&&next<=day(30))return 2
+ if(!next||!rows.length||rows.some(x=>!x.due)||last(p).type===types[3])return 3
+ const covered=p.risks.every(r=>p.history.some(e=>{
+  if(e.type===proof)return review(e,r,p.start).startsWith('면제 검토 가능')
+  return hasRisk(e,r)&&(e.type===types[0]||([types[1],types[2]].includes(e.type)&&e.when>=p.start))
+ }))
+ return covered?4:3
+}
 const opt=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')
 const button=(text,fn,c='')=>`<button type=button class="${c}" onclick="${fn}">${text}</button>`
 function go(t,f=0,u=''){tab=t;filter=f;firm=u;query='';render()}
 const paths=['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M16 3q7 4 0 8M18 15q5 1 4 6','M12 3 2 21h20ZM12 9v5m0 3v1','M3 5h18v16H3zM7 2v6m10-6v6M3 11h18M7 15h4','M12 2a10 10 0 1 0 .01 0M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v1']
 function table(head,rows){return `<div class=scroll><table><thead><tr>${head.split('|').map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows||'<tr><td colspan=10>해당하는 근로자가 없습니다.</td></tr>'}</tbody></table></div>`}
 function render(){
+ schedules=new WeakMap()
  $('nav').innerHTML=tabs.map((x,i)=>button(x,`go(${i})`,tab===i?'active':'')).join('')
  if(tab===4)return excludedPage()
  const all=db.people.filter(active),num=(a,n)=>a.filter(p=>examStatus(p)===n).length
  main.innerHTML=`<div class=row><h1>${['근로자건강검진(미완성)','원청사 관리대장 · 우미건설','협력사 관리대장','기초정보 설정'][tab]}</h1><i></i>${tab===3?button('테스트 데이터 초기화','resetDemo()'):button('MyKosha 엑셀','roster()')+(tab!==1?button('협력사 일괄 등록','bulk()'):'')+button('＋ 근로자 등록','edit()','primary')}</div>`
  if(tab===3)return settings()
  if(!tab)main.innerHTML+=`<p>${today.replaceAll('-','. ')} 기준　·　재직자만 집계</p><div class=grid>${['관리 대상',...states.slice(1,4)].map((x,i)=>`<button class=card style="--c:${colors[i]}" onclick="choose(${i})"><div class=row>${x}<svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linejoin=round stroke-linecap=round><path d="${paths[i]}"/></svg></div><strong>${i?num(all,i):all.length}</strong> 명</button>`).join('')}</div>
- <article><section><h2>업체별 검진 현황</h2><i></i><small>업체를 선택하면 아래 명단에 표시됩니다</small></section>${table('업체명|구분|재직자|일정 여유|30일 이내|기한 경과|확인 필요|검진일 등록률',db.firms.map((x,i)=>{const a=all.filter(p=>p.firm===x),rate=Math.round(a.filter(p=>last(p).when).length*100/a.length);return !a.length?'':`<tr onclick="choose(0,${i})"><td>${button(esc(x),'')}</td><td>${[...new Set(a.map(p=>tabs[p.group]))].join(' · ')}</td><td>${a.length}명</td>${[4,2,1,3].map(n=>`<td style="color:${colors[n]}">${num(a,n)||'–'}</td>`).join('')}<td><div class=row><div class=meter><b style="width:${rate}%"></b></div>${rate}%</div></td></tr>`}).join(''))}</article>`
- main.innerHTML+=`<article id=list><section><h2>근로자 명단 <small id=count></small></h2><small class="editHint">행을 클릭하면 기본정보를 수정할 수 있습니다.</small><i></i>${button('명단 인쇄','print()')}</section><section class=filters style="padding-top:0"><input id=q placeholder="성명 · 직종 · 전화번호 검색" value="${esc(query)}" oninput="query=this.value;rows()"><select aria-label="업체" onchange="firm=this.selectedIndex?this.value:'';rows()">${opt(['전체 업체',...db.firms.filter(x=>!tab||groupFor(x)===tab)],firm)}</select><select aria-label="상태" onchange="filter=this.selectedIndex;rows()">${opt(['재직자 전체',...states.slice(1)],filter?states[filter]:'')}</select>${button('필터 초기화','go(tab)')}</section><div id=rows></div></article><footer>가상 자료로만 테스트하세요. 차기일과 상태는 입력한 일정 기준이며 법정 기한 판정용이 아닙니다.</footer>`
+ <article><section><h2>업체별 검진 현황</h2><i></i><small>업체를 선택하면 아래 명단에 표시됩니다</small></section>${table('업체명|구분|재직자|일정 여유|30일 이내|기한 경과|확인 필요|현장 검진일 등록률',db.firms.map((x,i)=>{const a=all.filter(p=>p.firm===x),rate=Math.round(a.filter(p=>last(p).when).length*100/a.length);return !a.length?'':`<tr onclick="choose(0,${i})"><td>${button(esc(x),'')}</td><td>${[...new Set(a.map(p=>tabs[p.group]))].join(' · ')}</td><td>${a.length}명</td>${[4,2,1,3].map(n=>`<td style="color:${colors[n]}">${num(a,n)||'–'}</td>`).join('')}<td><div class=row><div class=meter><b style="width:${rate}%"></b></div>${rate}%</div></td></tr>`}).join(''))}</article>`
+ main.innerHTML+=`<article id=list><section><h2>근로자 명단 <small id=count></small></h2><small class="editHint">행 클릭 · 기본정보와 인자별 일정 확인　｜　검진 추가 → 이전 검진 · 면제 검토</small><i></i>${button('명단 인쇄','print()')}</section><section class=filters style="padding-top:0"><input id=q placeholder="성명 · 직종 · 전화번호 검색" value="${esc(query)}" oninput="query=this.value;rows()"><select aria-label="업체" onchange="firm=this.selectedIndex?this.value:'';rows()">${opt(['전체 업체',...db.firms.filter(x=>!tab||groupFor(x)===tab)],firm)}</select><select aria-label="상태" onchange="filter=this.selectedIndex;rows()">${opt(['재직자 전체',...states.slice(1)],filter?states[filter]:'')}</select>${button('필터 초기화','go(tab)')}</section><div id=rows></div></article><footer>가상 자료로만 테스트하세요. 차기 관리일은 인자별 계산일과 최근 입력 예정일 중 빠른 날짜이며 법정 기한 판정용이 아닙니다.</footer>`
  rows()
 }
 function choose(n,i){go(0,n,db.firms[i]);$('#list').scrollIntoView({behavior:'smooth'})}
 function rows(){
- const a=db.people.filter(p=>(!tab||p.group===tab)&&(!firm||p.firm===firm)&&(filter?examStatus(p)===filter:active(p))&&[p.name,p.job,p.phone||'',...p.risks].join(' ').includes(query.trim())).sort((a,b)=>examStatus(a)-examStatus(b)||(last(a).next||'').localeCompare(last(b).next||''))
+ schedules=new WeakMap()
+ const a=db.people.filter(p=>(!tab||p.group===tab)&&(!firm||p.firm===firm)&&(filter?examStatus(p)===filter:active(p))&&[p.name,p.job,p.phone||'',...p.risks].join(' ').includes(query.trim())).sort((a,b)=>examStatus(a)-examStatus(b)||(schedule(a).next||'').localeCompare(schedule(b).next||''))
  $('#count').textContent=a.length+'명'
- $('#rows').innerHTML=table('성명|소속|직종|유해인자|최근 검진|검진일|차기 예정일|상태',a.map(p=>`<tr id="worker-${p.id}" class="workerRow" onclick="edit(${p.id})"><td><button class="workerName" type="button" title="기본정보 수정">${esc(p.name)}</button></td><td>${esc(p.firm)}</td><td>${esc(p.job)}</td><td title="${esc(p.risks.join(', '))}">${esc(p.risks[0]||'–')}${p.risks.length>1?' 외 '+(p.risks.length-1):''}</td><td>${esc(last(p).type||'–')}${button('＋ 검진 추가',`event.stopPropagation();exam(${p.id})`,'addExam')}</td><td>${last(p).when||'–'}</td><td>${last(p).next||'–'}</td><td><em style="--c:${colors[examStatus(p)]}">${states[examStatus(p)]}</em></td></tr>`).join(''))
+ $('#rows').innerHTML=table('성명|소속|직종|유해인자|최근 현장 검진|검진일|차기 관리일|상태',a.map(p=>`<tr id="worker-${p.id}" class="workerRow" onclick="edit(${p.id})"><td><button class="workerName" type="button" title="기본정보 수정">${esc(p.name)}</button></td><td>${esc(p.firm)}</td><td>${esc(p.job)}</td><td title="${esc(p.risks.join(', '))}">${esc(p.risks[0]||'–')}${p.risks.length>1?' 외 '+(p.risks.length-1):''}</td><td>${esc(last(p).type||'–')}${button('＋ 검진 추가',`event.stopPropagation();exam(${p.id})`,'addExam')}</td><td>${last(p).when||'–'}</td><td>${schedule(p).next||'–'}${p.history.some(e=>e.type===proof)?'<br><small>면제 검토 자료</small>':''}</td><td><em style="--c:${colors[examStatus(p)]}">${states[examStatus(p)]}</em></td></tr>`).join(''))
 }
 
 
@@ -69,7 +138,7 @@ const checks=a=>`<div class=wide><label>유해인자 · 복수 선택</label><di
 const get=id=>db.people.find(p=>p.id===id)
 function detail(id){
  const p=get(id)
- form(p.name,`<p>${esc([tabs[p.group],p.firm,p.job].join(' · '))}</p><div class=history>${esc(p.risks.join(', ')||'유해인자 미등록')}<p>본인 전화번호 ${esc(p.phone||"–")}　명단일 ${esc(p.listed||"–")}</p><p>입사 ${p.hire||'–'}　배치 ${p.start||'–'}　퇴사 ${p.end||'–'}</p></div><div class=row>${button('기본정보 수정',`edit(${id})`)}${button('명단에서 제외',`archivePerson(${id})`,'danger')}<i></i>${button('＋ 검진 추가',`exam(${id})`,'primary')}</div><hr><b>검진 이력 · ${p.history.length}회</b>${p.history.map((e,i)=>`<div class=history><div class=row><b>${e.when}　${e.type}</b><i></i>${button('수정',`exam(${id},${i})`)}${button('삭제',`deleteExam(${id},${i})`,'danger')}</div><p>${esc([e.clinic,e.risks.join(', '),e.grade,e.note].filter(Boolean).join(' · '))}</p>차기 예정일　${e.next||'미지정'}</div>`).reverse().join('')||'<p>등록된 검진이 없습니다.</p>'}`)
+ form(p.name,`<p>${esc([tabs[p.group],p.firm,p.job].join(' · '))}</p><div class=history>${esc(p.risks.join(', ')||'유해인자 미등록')}<p>본인 전화번호 ${esc(p.phone||"–")}　명단일 ${esc(p.listed||"–")}</p><p>입사 ${p.hire||'–'}　배치 ${p.start||'–'}　퇴사 ${p.end||'–'}</p></div><div class=row>${button('기본정보 수정',`edit(${id})`)}${button('명단에서 제외',`archivePerson(${id})`,'danger')}<i></i>${button('＋ 검진 추가',`exam(${id})`,'primary')}</div>${plan(p)}<hr><b>검진 이력 · ${p.history.length}회</b>${p.history.map((e,i)=>`<div class=history><div class=row><b>${e.when}　${e.type}</b><i></i>${button('수정',`exam(${id},${i})`)}${button('삭제',`deleteExam(${id},${i})`,'danger')}</div><p>${esc([e.clinic,e.risks.join(', '),e.grade,e.note].filter(Boolean).join(' · '))}</p>${e.type===proof?'면제 검토 자료':'입력 예정일　'+(e.next||'없음')}</div>`).reverse().join('')||'<p>등록된 검진이 없습니다.</p>'}`)
 }
 function common(p,bulkOnly=false){
  return select('firm','소속 업체',bulkOnly?db.firms.filter(x=>groupFor(x)===2):db.firms,p.firm,"onchange=\"if(this.form.elements.group)this.form.elements.group.value=tabs[groupFor(this.value)]\"")+select('job','직종',db.jobs,p.job,`onchange="setRisks(this.selectedIndex,this.form)"`)+checks(p.risks)
@@ -77,7 +146,7 @@ function common(p,bulkOnly=false){
 function setRisks(j,scope=dlg){scope.querySelectorAll('[name=risk]').forEach(x=>x.checked=db.defaults[j].includes(x.value))}
 function fresh(){return {group:tab||1,firm:firm||db.firms.find(x=>groupFor(x)===(tab===2?2:1)),job:db.jobs[0],risks:db.defaults[0],history:[]}}
 document.head.insertAdjacentHTML('beforeend',`<style>
-.listToggle{display:flex;align-items:center;gap:10px;flex:1;border:none;padding:8px 0;font-weight:700;font-size:18px}
+.plan{white-space:normal;line-height:1.6}.plan .row{border-top:1px solid #d4e3e6;padding:6px 0}.plan p{margin:8px 0;font-size:13px}.plan small{color:#455a70}#evidence{background:#eff8f6;padding:14px;border-radius:10px}.listToggle{display:flex;align-items:center;gap:10px;flex:1;border:none;padding:8px 0;font-weight:700;font-size:18px}
 .listToggle::before{content:'';width:7px;height:7px;border:solid #00776c;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 6px 0 3px}
 .listToggle[aria-expanded=true]::before{transform:rotate(45deg)}
 .listToggle span{background:#e6f4f2;color:#006b61;font-size:13px;border-radius:16px;padding:3px 10px}
@@ -127,11 +196,16 @@ function workerEditor(id,title,html,submit){
  row.id='inlineWorker'
  const cell=row.insertCell()
  cell.colSpan=anchor.cells.length
- cell.innerHTML=`<form aria-label="근로자 정보 수정"><b>${esc(get(id).name)} · 기본정보 수정</b>${html}<div class=actions><button type=button class=examHistory>검진 이력</button><i></i><button type=button class=cancelEdit>취소</button><button class=primary>저장</button></div></form>`
+ cell.innerHTML=`<form aria-label="근로자 정보 수정"><b>${esc(get(id).name)} · 기본정보 수정</b>${html}<div id=editPlan>${plan(get(id))}</div><div class=actions><button type=button class=examHistory>검진 이력</button><i></i><button type=button class=cancelEdit>취소</button><button class=primary>저장</button></div></form>`
  const f=cell.firstElementChild
  f.style.width=box.clientWidth+'px'
  const cancel=()=>{row.remove();anchor.querySelector('.workerName').focus({preventScroll:true})}
- f.oninput=()=>row.dataset.dirty='1'
+ function preview(){
+  const data=new FormData(f)
+  $('#editPlan').innerHTML=plan({...get(id),start:data.get('start'),risks:data.getAll('risk')})
+ }
+ f.oninput=()=>{row.dataset.dirty='1';preview()}
+ f.onchange=preview
  f.querySelector('.cancelEdit').onclick=cancel
  f.querySelector('.examHistory').onclick=()=>{
   if(row.dataset.dirty&&!confirm('작성 중인 변경사항을 취소하고 검진 이력을 열까요?'))return
@@ -157,7 +231,7 @@ function workerEditor(id,title,html,submit){
 function edit(id){
  if(id==null&&tab===2&&!db.firms.some(x=>groupFor(x)===2))return alert('기초정보 설정에서 협력사를 추가하세요.')
  const p=get(id)||fresh()
- workerEditor(id,id==null?'근로자 등록':'근로자 정보 수정',`<div class=fields>${field('name','성명',p.name,'text','required maxlength=40')}${select('group','관리 구분',tabs.slice(1,3),tabs[groupFor(p.firm)],'disabled')}${field('phone','본인 전화번호',p.phone,'tel','maxlength=20')}${field('listed','명단일',p.listed,'date')}${common(p)}${field('hire','입사일',p.hire,'date')}${field('start','배치일',p.start,'date')}${field('end','퇴사일',p.end,'date')}</div><p>명단에 없는 업체와 직종은 기초정보 설정에서 추가하세요. 가명으로 등록하세요. 직종을 바꾸면 기본 유해인자가 선택됩니다.</p>`,(v,risks)=>{
+ workerEditor(id,id==null?'근로자 등록':'근로자 정보 수정',`<div class=fields>${field('name','성명',p.name,'text','required maxlength=40')}${select('group','관리 구분',tabs.slice(1,3),tabs[groupFor(p.firm)],'disabled')}${field('phone','본인 전화번호',p.phone,'tel','maxlength=20')}${field('listed','명단일',p.listed,'date')}${common(p)}${field('hire','입사일',p.hire,'date')}${field('start','실제 작업 배치일',p.start,'date')}${field('end','퇴사일',p.end,'date')}</div><p>명단에 없는 업체와 직종은 기초정보 설정에서 추가하세요. 가명으로 등록하세요. 직종을 바꾸면 기본 유해인자가 선택됩니다.</p>`,(v,risks)=>{
   if(!v.name.trim()||v.end&&v.hire>v.end)return alert('성명과 입퇴사일을 확인하세요.')
   if(id==null && db.excluded.some(x=>matches(x,v)))return alert('제외 명단에서 먼저 해제하거나 복원하세요.')
   if(id==null && db.people.some(x=>matches(x,v)))return alert('성명과 전화번호가 같은 근로자가 이미 등록되어 있습니다.')
@@ -166,15 +240,42 @@ function edit(id){
   Object.assign(p,v,{group:groupFor(v.firm),risks,name:v.name.trim()});save();if(id==null)detail(p.id)
  })
 }
-function suggest(){
- const f=dlg.querySelector('form').elements,d=f.when.value
- if(!d||f.type.selectedIndex===3)return alert('검진일과 검진 구분을 확인하세요.')
- const x=new Date(d),n=x.getUTCDate()
- x.setUTCDate(1);x.setUTCMonth(x.getUTCMonth()+db.months[+!!f.type.selectedIndex]);x.setUTCDate(Math.min(n,new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate()))
- f.next.value=date(x)
-}
 function dates(e,required='required'){
- return select('type','검진 구분',types,e.type)+field('when','검진일',e.when,'date',required+' max='+today)+field('next','차기 검진 예정일',e.next,'date')+`<div style="align-self:end">${button('예시 주기로 계산','suggest()')}</div><p class=wide>시험용 주기 · 배치전 검진일에서 ${db.months[0]}개월, 특수 검진일에서 ${db.months[1]}개월을 더합니다. 실제 적용 기준을 확인하고 직접 수정하세요.</p>`
+ const opts=required?[...types,proof]:types
+ return select('type','검진 구분',opts,e.type)+field('when','검진 실시일',e.when,'date',required+' max='+today)+field('next','직접 지정 예정일 (선택)',e.next,'date')+`<small>유해인자별 자동 산정 · 배치일은 근로자 기본정보에서 입력하세요. 타 사업장 서류는 ‘이전 검진 · 면제 검토’로 별도 등록하세요.</small>`
+}
+function evidenceFields(e){
+ return `<div id=evidence class=wide hidden><b>배치전건강진단 면제 검토</b><p>위 실시일에는 이전 검진일을 입력하고 아래에는 결과표에서 확인한 인자만 체크하세요. 인자마다 검사항목 충족 여부가 다르면 별도 기록으로 등록하세요.</p><div class=fields>
+ ${select('source','검진 사업장',['다른 사업장','해당 사업장'],e.source)}
+ ${select('kind','이전 검진 종류',['미확인','배치전','특수','수시','임시','기타 건강진단'],e.kind)}
+ ${field('received','개인표 접수일',e.received,'date','max='+today)}
+ ${select('paper','건강진단개인표 원본 또는 사본',['미확인','확보'],e.paper)}
+ ${select('verified','본인 · 동일 인자 · 필수 항목',['미확인','확인 완료'],e.verified)}
+ </div><small>특수·수시·임시는 배치전 1차 항목, 기타 건강진단은 1·2차 항목을 확인하세요. 해당 사업장은 개인표 제출 확인을 생략합니다.</small></div>`
+}
+function setupPlan(p,index){
+ const f=dlg.querySelector('form'),c=f.elements,section=$('#evidence')
+ function refresh(){
+  const isProof=c.type.value===proof
+  section.hidden=!isProof
+  section.querySelectorAll('input,select').forEach(x=>x.disabled=!isProof)
+  c.next.disabled=isProof
+  c.next.parentElement.hidden=isProof
+  const data=new FormData(f),v={...Object.fromEntries(data),risks:data.getAll('risk')}
+  const history=p.history.filter((_,i)=>i!==index)
+  if(v.when)history.push(v)
+  history.sort((a,b)=>a.when.localeCompare(b.when))
+  $('#previewPlan').innerHTML=plan({...p,history})
+ }
+ c.type.onchange=()=>{
+  if(c.type.value===proof){
+   if(index==null)c.when.value=''
+   f.querySelectorAll('[name=risk]').forEach(x=>x.checked=false)
+  }
+ }
+ f.oninput=refresh
+ f.onchange=refresh
+ refresh()
 }
 function deleteExam(id,index){
  const person=get(id),record=person?.history[index]
@@ -193,11 +294,14 @@ function deleteExam(id,index){
  detail(id)
 }
 function exam(id,index){
- const p=get(id),e=p.history[index]||{type:types[Math.min(p.history.length,2)],when:today,risks:p.risks}
- form(p.name+' · 검진 기록',`<div class=fields>${dates(e)}${checks(e.risks)}${select('clinic','검진기관',['',...db.clinics],e.clinic)}${field('grade','건강관리구분 (선택)',e.grade,'text','placeholder="예시 A, C1"')}${field('note','비고',e.note)}</div>`,(v,risks)=>{
+ const p=get(id),e=p.history[index]||{type:p.history.some(x=>[types[1],types[2]].includes(x.type)&&x.when>=(p.start||""))?types[2]:p.history.length?types[1]:types[0],when:today,risks:p.risks}
+ form(p.name+' · 검진 기록',`<div class=fields>${dates(e)}${evidenceFields(e)}${checks(e.risks)}<div class=wide id=previewPlan></div>${select('clinic','검진기관',['',...db.clinics],e.clinic)}${field('grade','건강관리구분 (선택)',e.grade,'text','placeholder="예시 A, C1"')}${field('note','비고',e.note)}</div>`,(v,risks)=>{
+ if(v.type===proof&&!risks.length)return alert('결과표의 유해인자를 선택하세요.')
+ if(v.received&&v.received<v.when)return alert('접수일은 검진 실시일보다 빠를 수 없습니다.')
  if(v.next&&v.next<=v.when)return alert('차기일은 검진일 이후로 설정하세요.')
  p.history[index??p.history.length]={...v,risks};p.history.sort((a,b)=>a.when.localeCompare(b.when));save();detail(id)
  })
+ setupPlan(p,index)
 }
 function bulk(){
  if(!db.firms.some(x=>groupFor(x)===2))return alert('기초정보 설정에서 협력사를 추가하세요.')
@@ -230,7 +334,7 @@ function toggleList(btn,k){
  document.getElementById('list-'+k).hidden=!expanded
 }
 function settings(){
- main.innerHTML+=`<article class=pad><h2>검진 주기 · 테스트 전용</h2><p>법정 주기는 자동 판정하지 않습니다. 변경한 값은 다음 계산부터 적용됩니다.</p><form class=fields id=cycles>${db.months.map((x,i)=>field('m'+i,i?'정기 검진 간격 (개월)':'최초 검진까지 (개월)',x,'number','required min=1 max=120')).join('')}<button class=primary>주기 저장</button></form></article>`
+ main.innerHTML+=`<article class=pad><h2>유해인자별 검진 일정</h2><p>배치 후 최초는 실제 배치일, 정기는 해당 인자의 현장 특수검진일, 면제 검토는 이전 검진 실시일 기준입니다. 단위는 개월입니다.</p>${table('인자 예시|최초|정기|면제 검토',rules.map(([names,a,b,c])=>`<tr><td style="white-space:normal">${names.split('|').join(' · ')}</td><td>${a}</td><td>${b}</td><td>${c} 미만</td></tr>`).join(''))}<p>미등록 명칭은 직접 확인하세요. <a href="https://www.law.go.kr/LSW/lsLinkCommonInfo.do?lspttninfSeq=154555&chrClsCd=010202" target="_blank" rel="noopener">제203조</a> · <a href="https://www.law.go.kr/LSW/flDownload.do?bylClsCd=110201&flSeq=172368349" target="_blank" rel="noopener">별표 23</a></p><details><summary>기존 공통 주기 보관값 · 자동 산정에 미사용</summary><form class=fields id=cycles>${db.months.map((x,i)=>field('m'+i,i?'정기 검진 간격 (개월)':'최초 검진까지 (개월)',x,'number','required min=1 max=120')).join('')}<button class=primary>주기 저장</button></form></details></article>`
  $('#cycles').onsubmit=e=>{e.preventDefault();db.months=[...new FormData(e.target).values()].map(Number);save();alert('주기를 저장했습니다.')}
  ;['firms','jobs','risks','clinics'].forEach((k,i)=>{
  const title=['업체','직종','유해인자','검진기관'][i]
