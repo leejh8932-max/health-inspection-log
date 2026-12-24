@@ -46,14 +46,14 @@ function render(){
  if(tab===3)return settings()
  if(!tab)main.innerHTML+=`<p>${today.replaceAll('-','. ')} 기준　·　재직자만 집계</p><div class=grid>${['관리 대상',...states.slice(1,4)].map((x,i)=>`<button class=card style="--c:${colors[i]}" onclick="choose(${i})"><div class=row>${x}<svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linejoin=round stroke-linecap=round><path d="${paths[i]}"/></svg></div><strong>${i?num(all,i):all.length}</strong> 명</button>`).join('')}</div>
  <article><section><h2>업체별 검진 현황</h2><i></i><small>업체를 선택하면 아래 명단에 표시됩니다</small></section>${table('업체명|구분|재직자|일정 여유|30일 이내|기한 경과|확인 필요|검진일 등록률',db.firms.map((x,i)=>{const a=all.filter(p=>p.firm===x),rate=Math.round(a.filter(p=>last(p).when).length*100/a.length);return !a.length?'':`<tr onclick="choose(0,${i})"><td>${button(esc(x),'')}</td><td>${[...new Set(a.map(p=>tabs[p.group]))].join(' · ')}</td><td>${a.length}명</td>${[4,2,1,3].map(n=>`<td style="color:${colors[n]}">${num(a,n)||'–'}</td>`).join('')}<td><div class=row><div class=meter><b style="width:${rate}%"></b></div>${rate}%</div></td></tr>`}).join(''))}</article>`
- main.innerHTML+=`<article id=list><section><h2>근로자 명단 <small id=count></small></h2><i></i>${button('명단 인쇄','print()')}</section><section class=filters style="padding-top:0"><input id=q placeholder="성명 · 직종 · 전화번호 검색" value="${esc(query)}" oninput="query=this.value;rows()"><select aria-label="업체" onchange="firm=this.selectedIndex?this.value:'';rows()">${opt(['전체 업체',...db.firms.filter(x=>!tab||groupFor(x)===tab)],firm)}</select><select aria-label="상태" onchange="filter=this.selectedIndex;rows()">${opt(['재직자 전체',...states.slice(1)],filter?states[filter]:'')}</select>${button('필터 초기화','go(tab)')}</section><div id=rows></div></article><footer>가상 자료로만 테스트하세요. 차기일과 상태는 입력한 일정 기준이며 법정 기한 판정용이 아닙니다.</footer>`
+ main.innerHTML+=`<article id=list><section><h2>근로자 명단 <small id=count></small></h2><small class="editHint">행을 클릭하면 기본정보를 수정할 수 있습니다.</small><i></i>${button('명단 인쇄','print()')}</section><section class=filters style="padding-top:0"><input id=q placeholder="성명 · 직종 · 전화번호 검색" value="${esc(query)}" oninput="query=this.value;rows()"><select aria-label="업체" onchange="firm=this.selectedIndex?this.value:'';rows()">${opt(['전체 업체',...db.firms.filter(x=>!tab||groupFor(x)===tab)],firm)}</select><select aria-label="상태" onchange="filter=this.selectedIndex;rows()">${opt(['재직자 전체',...states.slice(1)],filter?states[filter]:'')}</select>${button('필터 초기화','go(tab)')}</section><div id=rows></div></article><footer>가상 자료로만 테스트하세요. 차기일과 상태는 입력한 일정 기준이며 법정 기한 판정용이 아닙니다.</footer>`
  rows()
 }
 function choose(n,i){go(0,n,db.firms[i]);$('#list').scrollIntoView({behavior:'smooth'})}
 function rows(){
  const a=db.people.filter(p=>(!tab||p.group===tab)&&(!firm||p.firm===firm)&&(filter?examStatus(p)===filter:active(p))&&[p.name,p.job,p.phone||'',...p.risks].join(' ').includes(query.trim())).sort((a,b)=>examStatus(a)-examStatus(b)||(last(a).next||'').localeCompare(last(b).next||''))
  $('#count').textContent=a.length+'명'
- $('#rows').innerHTML=table('성명|소속|직종|유해인자|최근 검진|검진일|차기 예정일|상태',a.map(p=>`<tr id="worker-${p.id}" onclick="detail(${p.id})"><td>${button(esc(p.name),'')}${button('수정',`event.stopPropagation();edit(${p.id})`,'quickEdit')}</td><td>${esc(p.firm)}</td><td>${esc(p.job)}</td><td title="${esc(p.risks.join(', '))}">${esc(p.risks[0]||'–')}${p.risks.length>1?' 외 '+(p.risks.length-1):''}</td><td>${esc(last(p).type||'–')}</td><td>${last(p).when||'–'}</td><td>${last(p).next||'–'}</td><td><em style="--c:${colors[examStatus(p)]}">${states[examStatus(p)]}</em></td></tr>`).join(''))
+ $('#rows').innerHTML=table('성명|소속|직종|유해인자|최근 검진|검진일|차기 예정일|상태',a.map(p=>`<tr id="worker-${p.id}" class="workerRow" onclick="edit(${p.id})"><td><button class="workerName" type="button" title="기본정보 수정">${esc(p.name)}</button>${button('＋ 검진 추가',`event.stopPropagation();exam(${p.id})`,'addExam')}</td><td>${esc(p.firm)}</td><td>${esc(p.job)}</td><td title="${esc(p.risks.join(', '))}">${esc(p.risks[0]||'–')}${p.risks.length>1?' 외 '+(p.risks.length-1):''}</td><td>${esc(last(p).type||'–')}${button('이력',`event.stopPropagation();detail(${p.id})`,'examHistory')}</td><td>${last(p).when||'–'}</td><td>${last(p).next||'–'}</td><td><em style="--c:${colors[examStatus(p)]}">${states[examStatus(p)]}</em></td></tr>`).join(''))
 }
 
 
@@ -81,8 +81,11 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .listToggle::before{content:'';width:7px;height:7px;border:solid #00776c;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 6px 0 3px}
 .listToggle[aria-expanded=true]::before{transform:rotate(45deg)}
 .listToggle span{background:#e6f4f2;color:#006b61;font-size:13px;border-radius:16px;padding:3px 10px}
-#rows .quickEdit{margin-left:9px;padding:4px 9px;font-size:12px;border:1px solid #b6d6d1;background:#eff9f7;border-radius:6px}
-#rows .quickEdit:hover{background:#d9efeb}
+#rows .workerRow{cursor:pointer}
+#rows .workerRow:hover,#rows .workerRow:has(+ #inlineWorker){background:#edf8f6}
+#rows .examHistory{margin-left:8px;text-decoration:underline;text-underline-offset:3px;font-size:13px}
+#rows .addExam{margin-left:9px;padding:4px 9px;font-size:12px;border:1px solid #b6d6d1;background:#eff9f7;border-radius:6px}
+#rows .addExam:hover{background:#d9efeb}
 #inlineWorker td{padding:0;background:#f2f8f8;white-space:normal;border-block:1px solid #9bcfc6}
 #inlineWorker form{position:sticky;left:0;padding:18px 22px;max-width:100%;box-sizing:border-box}
 #inlineWorker .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -91,11 +94,11 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #inlineWorker button.primary{background:#00776c;color:white;border-color:#00776c}
 #inlineWorker p{font-size:13px;color:#51697c}
 @media(max-width:700px){#inlineWorker .fields{grid-template-columns:repeat(2,minmax(0,1fr))}#inlineWorker .wide{grid-row:auto}}
-@media print{#inlineWorker,.quickEdit{display:none!important}}
+@media print{#inlineWorker,.addExam,.examHistory,.editHint{display:none!important}}
 </style>`)
 function guardWorkerEdit(e){
  const row=$('#inlineWorker')
- if(!row?.dataset.dirty||row.contains(e.target)||e.target.closest('.quickEdit')||e.type==='click'&&e.target.closest('.filters input,.filters select'))return
+ if(!row?.dataset.dirty||row.contains(e.target)||(e.target.closest('.workerRow')&&!e.target.closest('.addExam,.examHistory'))||e.type==='click'&&e.target.closest('.filters input,.filters select'))return
  if(!e.target.closest('button,nav a,header a,.filters input,.filters select,tr[onclick]'))return
  if(confirm('저장하지 않은 근로자 정보 수정을 취소하고 이동할까요?'))row.remove()
  else{
@@ -127,7 +130,7 @@ function workerEditor(id,title,html,submit){
  cell.innerHTML=`<form aria-label="근로자 정보 수정"><b>${esc(get(id).name)} · 기본정보 수정</b>${html}<div class=actions><button type=button>취소</button><button class=primary>저장</button></div></form>`
  const f=cell.firstElementChild
  f.style.width=box.clientWidth+'px'
- const cancel=()=>{row.remove();anchor.querySelector('.quickEdit').focus({preventScroll:true})}
+ const cancel=()=>{row.remove();anchor.querySelector('.workerName').focus({preventScroll:true})}
  f.oninput=()=>row.dataset.dirty='1'
  f.querySelector('button').onclick=cancel
  f.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing)cancel()}
@@ -140,7 +143,7 @@ function workerEditor(id,title,html,submit){
   const current=$('#worker-'+id)
   if(current){
    window.scrollBy(0,current.getBoundingClientRect().top-top)
-   current.querySelector('.quickEdit').focus({preventScroll:true})
+   current.querySelector('.workerName').focus({preventScroll:true})
   }
  }
  f.elements.name.focus({preventScroll:true})
