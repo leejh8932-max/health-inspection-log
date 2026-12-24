@@ -47,7 +47,7 @@ function choose(n,i){go(0,n,db.firms[i]);$('#list').scrollIntoView({behavior:'sm
 function rows(){
  const a=db.people.filter(p=>(!tab||p.group===tab)&&(!firm||p.firm===firm)&&(filter?examStatus(p)===filter:active(p))&&[p.name,p.job,p.phone||'',...p.risks].join(' ').includes(query.trim())).sort((a,b)=>examStatus(a)-examStatus(b)||(last(a).next||'').localeCompare(last(b).next||''))
  $('#count').textContent=a.length+'명'
- $('#rows').innerHTML=table('성명|소속|직종|유해인자|최근 검진|검진일|차기 예정일|상태',a.map(p=>`<tr onclick="detail(${p.id})"><td>${button(esc(p.name),'')}</td><td>${esc(p.firm)}</td><td>${esc(p.job)}</td><td title="${esc(p.risks.join(', '))}">${esc(p.risks[0]||'–')}${p.risks.length>1?' 외 '+(p.risks.length-1):''}</td><td>${esc(last(p).type||'–')}</td><td>${last(p).when||'–'}</td><td>${last(p).next||'–'}</td><td><em style="--c:${colors[examStatus(p)]}">${states[examStatus(p)]}</em></td></tr>`).join(''))
+ $('#rows').innerHTML=table('성명|소속|직종|유해인자|최근 검진|검진일|차기 예정일|상태',a.map(p=>`<tr id="worker-${p.id}" onclick="detail(${p.id})"><td>${button(esc(p.name),'')}${button('수정',`event.stopPropagation();edit(${p.id})`,'quickEdit')}</td><td>${esc(p.firm)}</td><td>${esc(p.job)}</td><td title="${esc(p.risks.join(', '))}">${esc(p.risks[0]||'–')}${p.risks.length>1?' 외 '+(p.risks.length-1):''}</td><td>${esc(last(p).type||'–')}</td><td>${last(p).when||'–'}</td><td>${last(p).next||'–'}</td><td><em style="--c:${colors[examStatus(p)]}">${states[examStatus(p)]}</em></td></tr>`).join(''))
 }
 
 
@@ -66,20 +66,86 @@ function detail(id){
  form(p.name,`<p>${esc([tabs[p.group],p.firm,p.job].join(' · '))}</p><div class=history>${esc(p.risks.join(', ')||'유해인자 미등록')}<p>본인 전화번호 ${esc(p.phone||"–")}　명단일 ${esc(p.listed||"–")}</p><p>입사 ${p.hire||'–'}　배치 ${p.start||'–'}　퇴사 ${p.end||'–'}</p></div><div class=row>${button('기본정보 수정',`edit(${id})`)}${button('명단에서 제외',`archivePerson(${id})`,'danger')}<i></i>${button('＋ 검진 추가',`exam(${id})`,'primary')}</div><hr><b>검진 이력 · ${p.history.length}회</b>${p.history.map((e,i)=>`<div class=history><div class=row><b>${e.when}　${e.type}</b><i></i>${button('수정',`exam(${id},${i})`)}</div><p>${esc([e.clinic,e.risks.join(', '),e.grade,e.note].filter(Boolean).join(' · '))}</p>차기 예정일　${e.next||'미지정'}</div>`).reverse().join('')||'<p>등록된 검진이 없습니다.</p>'}`)
 }
 function common(p,bulkOnly=false){
- return select('firm','소속 업체',bulkOnly?db.firms.filter(x=>groupFor(x)===2):db.firms,p.firm,"onchange=\"if(this.form.elements.group)this.form.elements.group.value=tabs[groupFor(this.value)]\"")+select('job','직종',db.jobs,p.job,`onchange="setRisks(this.selectedIndex)"`)+checks(p.risks)
+ return select('firm','소속 업체',bulkOnly?db.firms.filter(x=>groupFor(x)===2):db.firms,p.firm,"onchange=\"if(this.form.elements.group)this.form.elements.group.value=tabs[groupFor(this.value)]\"")+select('job','직종',db.jobs,p.job,`onchange="setRisks(this.selectedIndex,this.form)"`)+checks(p.risks)
 }
-function setRisks(j){dlg.querySelectorAll('[name=risk]').forEach(x=>x.checked=db.defaults[j].includes(x.value))}
+function setRisks(j,scope=dlg){scope.querySelectorAll('[name=risk]').forEach(x=>x.checked=db.defaults[j].includes(x.value))}
 function fresh(){return {group:tab||1,firm:firm||db.firms.find(x=>groupFor(x)===(tab===2?2:1)),job:db.jobs[0],risks:db.defaults[0],history:[]}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+#rows .quickEdit{margin-left:9px;padding:4px 9px;font-size:12px;border:1px solid #b6d6d1;background:#eff9f7;border-radius:6px}
+#rows .quickEdit:hover{background:#d9efeb}
+#inlineWorker td{padding:0;background:#f2f8f8;white-space:normal;border-block:1px solid #9bcfc6}
+#inlineWorker form{position:sticky;left:0;padding:18px 22px;max-width:100%;box-sizing:border-box}
+#inlineWorker .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+#inlineWorker .wide{grid-row:4}
+#inlineWorker button{padding:9px 19px;border:1px solid #bcced8;background:white}
+#inlineWorker button.primary{background:#00776c;color:white;border-color:#00776c}
+#inlineWorker p{font-size:13px;color:#51697c}
+@media(max-width:700px){#inlineWorker .fields{grid-template-columns:repeat(2,minmax(0,1fr))}#inlineWorker .wide{grid-row:auto}}
+@media print{#inlineWorker,.quickEdit{display:none!important}}
+</style>`)
+function guardWorkerEdit(e){
+ const row=$('#inlineWorker')
+ if(!row?.dataset.dirty||row.contains(e.target)||e.target.closest('.quickEdit')||e.type==='click'&&e.target.closest('.filters input,.filters select'))return
+ if(!e.target.closest('button,nav a,header a,.filters input,.filters select,tr[onclick]'))return
+ if(confirm('저장하지 않은 근로자 정보 수정을 취소하고 이동할까요?'))row.remove()
+ else{
+  e.preventDefault();e.stopPropagation()
+  if(e.target.id==='q')e.target.value=query
+  if(e.target.matches('[aria-label="업체"]')){if(firm)e.target.value=firm;else e.target.selectedIndex=0}
+  if(e.target.matches('[aria-label="상태"]'))e.target.selectedIndex=filter
+ }
+}
+document.addEventListener('click',guardWorkerEdit,true)
+document.addEventListener('change',e=>{if(e.target.matches('#list .filters select'))guardWorkerEdit(e)},true)
+document.addEventListener('input',e=>{if(e.target.id==='q')guardWorkerEdit(e)},true)
+window.addEventListener('beforeunload',e=>{
+ if($('#inlineWorker')?.dataset.dirty){e.preventDefault();e.returnValue=true}
+})
+function workerEditor(id,title,html,submit){
+ if(id==null)return form(title,html,submit)
+ dlg.close()
+ const anchor=$('#worker-'+id),box=$('#rows .scroll')
+ if(!anchor)return
+ const old=$('#inlineWorker')
+ if(old?.previousElementSibling===anchor)return
+ if(old?.dataset.dirty&&!confirm('작성 중인 변경사항을 취소하고 다른 근로자를 수정할까요?'))return
+ old?.remove()
+ const row=anchor.parentNode.insertRow(anchor.sectionRowIndex+1)
+ row.id='inlineWorker'
+ const cell=row.insertCell()
+ cell.colSpan=anchor.cells.length
+ cell.innerHTML=`<form aria-label="근로자 정보 수정"><b>${esc(get(id).name)} · 기본정보 수정</b>${html}<div class=actions><button type=button>취소</button><button class=primary>저장</button></div></form>`
+ const f=cell.firstElementChild
+ f.style.width=box.clientWidth+'px'
+ const cancel=()=>{row.remove();anchor.querySelector('.quickEdit').focus({preventScroll:true})}
+ f.oninput=()=>row.dataset.dirty='1'
+ f.querySelector('button').onclick=cancel
+ f.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing)cancel()}
+ f.onsubmit=e=>{
+  e.preventDefault()
+  const data=new FormData(f),top=anchor.getBoundingClientRect().top,left=box.scrollLeft
+  submit(Object.fromEntries(data),data.getAll('risk'))
+  if(row.isConnected)return
+  $('#rows .scroll').scrollLeft=left
+  const current=$('#worker-'+id)
+  if(current){
+   window.scrollBy(0,current.getBoundingClientRect().top-top)
+   current.querySelector('.quickEdit').focus({preventScroll:true})
+  }
+ }
+ f.elements.name.focus({preventScroll:true})
+ f.scrollIntoView({block:'nearest',inline:'nearest'})
+}
 function edit(id){
  if(id==null&&tab===2&&!db.firms.some(x=>groupFor(x)===2))return alert('기초정보 설정에서 협력사를 추가하세요.')
  const p=get(id)||fresh()
- form(id==null?'근로자 등록':'근로자 정보 수정',`<div class=fields>${field('name','성명',p.name,'text','required maxlength=40')}${select('group','관리 구분',tabs.slice(1,3),tabs[groupFor(p.firm)],'disabled')}${field('phone','본인 전화번호',p.phone,'tel','maxlength=20')}${field('listed','명단일',p.listed,'date')}${common(p)}${field('hire','입사일',p.hire,'date')}${field('start','배치일',p.start,'date')}${field('end','퇴사일',p.end,'date')}</div><p>명단에 없는 업체와 직종은 기초정보 설정에서 추가하세요. 가명으로 등록하세요. 직종을 바꾸면 기본 유해인자가 선택됩니다.</p>`,(v,risks)=>{
+ workerEditor(id,id==null?'근로자 등록':'근로자 정보 수정',`<div class=fields>${field('name','성명',p.name,'text','required maxlength=40')}${select('group','관리 구분',tabs.slice(1,3),tabs[groupFor(p.firm)],'disabled')}${field('phone','본인 전화번호',p.phone,'tel','maxlength=20')}${field('listed','명단일',p.listed,'date')}${common(p)}${field('hire','입사일',p.hire,'date')}${field('start','배치일',p.start,'date')}${field('end','퇴사일',p.end,'date')}</div><p>명단에 없는 업체와 직종은 기초정보 설정에서 추가하세요. 가명으로 등록하세요. 직종을 바꾸면 기본 유해인자가 선택됩니다.</p>`,(v,risks)=>{
   if(!v.name.trim()||v.end&&v.hire>v.end)return alert('성명과 입퇴사일을 확인하세요.')
   if(id==null && db.excluded.some(x=>matches(x,v)))return alert('제외 명단에서 먼저 해제하거나 복원하세요.')
   if(id==null && db.people.some(x=>matches(x,v)))return alert('성명과 전화번호가 같은 근로자가 이미 등록되어 있습니다.')
   if(id==null){p.id=Date.now();db.people.push(p)}
   if(id!=null&&p.firm!==v.firm)p.manualFirm=true
-  Object.assign(p,v,{group:groupFor(v.firm),risks,name:v.name.trim()});save();detail(p.id)
+  Object.assign(p,v,{group:groupFor(v.firm),risks,name:v.name.trim()});save();if(id==null)detail(p.id)
  })
 }
 function suggest(){
