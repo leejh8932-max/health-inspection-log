@@ -77,6 +77,10 @@ function common(p,bulkOnly=false){
 function setRisks(j,scope=dlg){scope.querySelectorAll('[name=risk]').forEach(x=>x.checked=db.defaults[j].includes(x.value))}
 function fresh(){return {group:tab||1,firm:firm||db.firms.find(x=>groupFor(x)===(tab===2?2:1)),job:db.jobs[0],risks:db.defaults[0],history:[]}}
 document.head.insertAdjacentHTML('beforeend',`<style>
+.listToggle{display:flex;align-items:center;gap:10px;flex:1;border:none;padding:8px 0;font-weight:700;font-size:18px}
+.listToggle::before{content:'';width:7px;height:7px;border:solid #00776c;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 6px 0 3px}
+.listToggle[aria-expanded=true]::before{transform:rotate(45deg)}
+.listToggle span{background:#e6f4f2;color:#006b61;font-size:13px;border-radius:16px;padding:3px 10px}
 #rows .quickEdit{margin-left:9px;padding:4px 9px;font-size:12px;border:1px solid #b6d6d1;background:#eff9f7;border-radius:6px}
 #rows .quickEdit:hover{background:#d9efeb}
 #inlineWorker td{padding:0;background:#f2f8f8;white-space:normal;border-block:1px solid #9bcfc6}
@@ -193,16 +197,24 @@ function bulk(){
  }
  },'명단 확인 후 등록')
 }
+const openLists=new Set()
+function toggleList(btn,k){
+ const expanded=!openLists.has(k)
+ if(expanded)openLists.add(k)
+ else openLists.delete(k)
+ btn.setAttribute('aria-expanded',String(expanded))
+ document.getElementById('list-'+k).hidden=!expanded
+}
 function settings(){
  main.innerHTML+=`<article class=pad><h2>검진 주기 · 테스트 전용</h2><p>법정 주기는 자동 판정하지 않습니다. 변경한 값은 다음 계산부터 적용됩니다.</p><form class=fields id=cycles>${db.months.map((x,i)=>field('m'+i,i?'정기 검진 간격 (개월)':'최초 검진까지 (개월)',x,'number','required min=1 max=120')).join('')}<button class=primary>주기 저장</button></form></article>`
  $('#cycles').onsubmit=e=>{e.preventDefault();db.months=[...new FormData(e.target).values()].map(Number);save();alert('주기를 저장했습니다.')}
  ;['firms','jobs','risks','clinics'].forEach((k,i)=>{
  const title=['업체','직종','유해인자','검진기관'][i]
- main.insertAdjacentHTML('beforeend',`<article class=pad><div class=row><h2>${title}</h2><i></i>${button('＋ 추가',`addItem('${k}','${title}')`)}</div>${db[k].map((x,j)=>`<hr><div class=row><b>${esc(x)}</b>${i===1?`<small>${esc(db.defaults[j].join(', '))}</small><i></i>${button('기본 인자',`defaultsFor(${j})`)}`:'<i></i>'}${button('삭제',`removeItem('${k}',${j})`)}</div>`).join('')}</article>`)
+ main.insertAdjacentHTML('beforeend',`<article class=pad><div class=row><button class=listToggle type=button aria-expanded="${openLists.has(k)}" aria-controls="list-${k}" onclick="toggleList(this,'${k}')">${title}<span>${db[k].length}개</span></button>${button('＋ 추가',`addItem('${k}','${title}')`)}</div><div id="list-${k}" ${openLists.has(k)?'':'hidden'}>${db[k].map((x,j)=>`<hr><div class=row><b>${esc(x)}</b>${i===1?`<small>${esc(db.defaults[j].join(', '))}</small><i></i>${button('기본 인자',`defaultsFor(${j})`)}`:'<i></i>'}${button('삭제',`removeItem('${k}',${j})`)}</div>`).join('')}</div></article>`)
  })
 }
 function defaultsFor(j){form(db.jobs[j],checks(db.defaults[j]),(_,r)=>{db.defaults[j]=r;save()})}
-function addItem(k,title){form(title+' 추가',field('x',title+'명','','text','required maxlength=40'),v=>{let x=v.x.trim();if(!x||db[k].includes(x))return alert('이름을 확인하세요.');db[k].push(x);if(k==='jobs')db.defaults.push([]);save()})}
+function addItem(k,title){form(title+' 추가',field('x',title+'명','','text','required maxlength=40'),v=>{let x=v.x.trim();if(!x||db[k].includes(x))return alert('이름을 확인하세요.');openLists.add(k);db[k].push(x);if(k==='jobs')db.defaults.push([]);save()})}
 function removeItem(k,j){
  const x=db[k][j]
  if(k==='firms'&&x==='우미건설')return alert('우미건설은 고정 원청사입니다.')
