@@ -2,15 +2,21 @@
 const $=s=>document.querySelector(s),main=$('main'),dlg=$('dialog'),key='safety-worker-exams-v1',tabs=['검진 현황','원청사','협력사','기초정보 설정','제외 명단'],types=['배치전','최초 특수','정기 특수','구분 미확인'],states=['전체','기한 경과','30일 이내','확인 필요','일정 여유','퇴사'],colors=['#214a77','#ba4040','#a75f00','#6850af','#00796d','#536577']
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
 const date=d=>d.toISOString().slice(0,10),today=date(new Date(Date.now()+32400000)),day=n=>date(new Date(Date.parse(today)+86400000*n))
+const addedRisks=['야간작업','망간과그화합물','산화철','적외선','목분진']
 function seed(){
- const firms=['우미건설','협력사'],jobs=['품질관리','장비기사','용접공','형틀공'],risks=['소음','진동','자외선','기타광물성분진','용접흄']
+ const firms=['우미건설','협력사'],jobs=['품질관리','장비기사','용접공','형틀공'],risks=['소음','진동','자외선','기타광물성분진','용접흄',...addedRisks]
  const defaults=[[0,2,3],[0,1],[0,2,4],[0,3]].map(a=>a.map(j=>risks[j]))
  const people=[]
- return {firms,jobs,defaults,risks,people,months:[6,12],clinics:[]}
+ return {riskListVersion:1,firms,jobs,defaults,risks,people,months:[6,12],clinics:[]}
 }
 let db,tab=0,filter=0,firm='',query=''
 try{db=JSON.parse(localStorage.getItem(key))}catch{}
 db??=seed()
+if(!db.riskListVersion){
+ const known=new Set(db.risks.map(x=>x.replace(/\s/g,'')))
+ db.risks.push(...addedRisks.filter(x=>!known.has(x)))
+ db.riskListVersion=1
+}
 db.excluded??=[]
 function groupFor(name){
  const clean=String(name||'').normalize('NFKC').replace(/\s+/g,'').replace(/^(?:주식회사|\(주\))|(?:주식회사|\(주\))$/g,'')
