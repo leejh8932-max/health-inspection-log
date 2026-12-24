@@ -53,7 +53,7 @@ function choose(n,i){go(0,n,db.firms[i]);$('#list').scrollIntoView({behavior:'sm
 function rows(){
  const a=db.people.filter(p=>(!tab||p.group===tab)&&(!firm||p.firm===firm)&&(filter?examStatus(p)===filter:active(p))&&[p.name,p.job,p.phone||'',...p.risks].join(' ').includes(query.trim())).sort((a,b)=>examStatus(a)-examStatus(b)||(last(a).next||'').localeCompare(last(b).next||''))
  $('#count').textContent=a.length+'명'
- $('#rows').innerHTML=table('성명|소속|직종|유해인자|최근 검진|검진일|차기 예정일|상태',a.map(p=>`<tr id="worker-${p.id}" class="workerRow" onclick="edit(${p.id})"><td><button class="workerName" type="button" title="기본정보 수정">${esc(p.name)}</button>${button('＋ 검진 추가',`event.stopPropagation();exam(${p.id})`,'addExam')}</td><td>${esc(p.firm)}</td><td>${esc(p.job)}</td><td title="${esc(p.risks.join(', '))}">${esc(p.risks[0]||'–')}${p.risks.length>1?' 외 '+(p.risks.length-1):''}</td><td>${esc(last(p).type||'–')}${button('이력',`event.stopPropagation();detail(${p.id})`,'examHistory')}</td><td>${last(p).when||'–'}</td><td>${last(p).next||'–'}</td><td><em style="--c:${colors[examStatus(p)]}">${states[examStatus(p)]}</em></td></tr>`).join(''))
+ $('#rows').innerHTML=table('성명|소속|직종|유해인자|최근 검진|검진일|차기 예정일|상태',a.map(p=>`<tr id="worker-${p.id}" class="workerRow" onclick="edit(${p.id})"><td><button class="workerName" type="button" title="기본정보 수정">${esc(p.name)}</button></td><td>${esc(p.firm)}</td><td>${esc(p.job)}</td><td title="${esc(p.risks.join(', '))}">${esc(p.risks[0]||'–')}${p.risks.length>1?' 외 '+(p.risks.length-1):''}</td><td>${esc(last(p).type||'–')}${button('＋ 검진 추가',`event.stopPropagation();exam(${p.id})`,'addExam')}</td><td>${last(p).when||'–'}</td><td>${last(p).next||'–'}</td><td><em style="--c:${colors[examStatus(p)]}">${states[examStatus(p)]}</em></td></tr>`).join(''))
 }
 
 
@@ -94,11 +94,11 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #inlineWorker button.primary{background:#00776c;color:white;border-color:#00776c}
 #inlineWorker p{font-size:13px;color:#51697c}
 @media(max-width:700px){#inlineWorker .fields{grid-template-columns:repeat(2,minmax(0,1fr))}#inlineWorker .wide{grid-row:auto}}
-@media print{#inlineWorker,.addExam,.examHistory,.editHint{display:none!important}}
+@media print{#inlineWorker,.addExam,.editHint{display:none!important}}
 </style>`)
 function guardWorkerEdit(e){
  const row=$('#inlineWorker')
- if(!row?.dataset.dirty||row.contains(e.target)||(e.target.closest('.workerRow')&&!e.target.closest('.addExam,.examHistory'))||e.type==='click'&&e.target.closest('.filters input,.filters select'))return
+ if(!row?.dataset.dirty||row.contains(e.target)||(e.target.closest('.workerRow')&&!e.target.closest('.addExam'))||e.type==='click'&&e.target.closest('.filters input,.filters select'))return
  if(!e.target.closest('button,nav a,header a,.filters input,.filters select,tr[onclick]'))return
  if(confirm('저장하지 않은 근로자 정보 수정을 취소하고 이동할까요?'))row.remove()
  else{
@@ -127,12 +127,17 @@ function workerEditor(id,title,html,submit){
  row.id='inlineWorker'
  const cell=row.insertCell()
  cell.colSpan=anchor.cells.length
- cell.innerHTML=`<form aria-label="근로자 정보 수정"><b>${esc(get(id).name)} · 기본정보 수정</b>${html}<div class=actions><button type=button>취소</button><button class=primary>저장</button></div></form>`
+ cell.innerHTML=`<form aria-label="근로자 정보 수정"><b>${esc(get(id).name)} · 기본정보 수정</b>${html}<div class=actions><button type=button class=examHistory>검진 이력</button><i></i><button type=button class=cancelEdit>취소</button><button class=primary>저장</button></div></form>`
  const f=cell.firstElementChild
  f.style.width=box.clientWidth+'px'
  const cancel=()=>{row.remove();anchor.querySelector('.workerName').focus({preventScroll:true})}
  f.oninput=()=>row.dataset.dirty='1'
- f.querySelector('button').onclick=cancel
+ f.querySelector('.cancelEdit').onclick=cancel
+ f.querySelector('.examHistory').onclick=()=>{
+  if(row.dataset.dirty&&!confirm('작성 중인 변경사항을 취소하고 검진 이력을 열까요?'))return
+  row.remove()
+  detail(id)
+ }
  f.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing)cancel()}
  f.onsubmit=e=>{
   e.preventDefault()
